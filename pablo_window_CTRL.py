@@ -4,7 +4,12 @@ import logging
 import sys
 import asyncio
 from fuzzywuzzy import process
-from pablo_security import desktop_control_enabled, desktop_control_block_message
+from pablo_security import (
+    desktop_control_enabled,
+    desktop_control_block_message,
+    destructive_file_actions_enabled,
+    destructive_action_block_message,
+)
 
 try:
     from livekit.agents import function_tool
@@ -142,17 +147,14 @@ async def open(app_title: str) -> str:
     if not desktop_control_enabled():
         return desktop_control_block_message()
     app_title = app_title.lower().strip()
-    app_command = APP_MAPPINGS.get(app_title, app_title)
+    app_command = APP_MAPPINGS.get(app_title)
+    if not app_command:
+        return "That application is not in the approved application list."
     try:
-        if os.name == "nt":
-            # Do not interpolate arbitrary user input into a shell command.
-            if app_title not in APP_MAPPINGS:
-                return "That application is not in the approved application list."
-            subprocess.Popen([app_command], shell=False)
+        if app_title == "settings" and os.name == "nt":
+            os.startfile("ms-settings:")
         else:
-            if app_title not in APP_MAPPINGS:
-                return "That application is not in the approved application list."
-            subprocess.Popen([app_command])
+            subprocess.Popen([app_command], shell=False)
         focused = await focus_window(app_title)
         return f"Opened {app_title}." if focused else f"Launched {app_title}; window focus was unavailable."
     except Exception:
@@ -193,6 +195,8 @@ async def folder_file(command: str) -> str:
         return await create_folder(os.path.join(folders_to_index[0], folder_name))
 
     if "rename" in command_lower:
+        if not destructive_file_actions_enabled():
+            return destructive_action_block_message()
         parts = command_lower.replace("rename", "", 1).strip().split("to", 1)
         if len(parts) == 2:
             item = await search_item(parts[0].strip(), index, "folder")
@@ -204,6 +208,8 @@ async def folder_file(command: str) -> str:
         return "Rename command is invalid or item was not found."
 
     if "delete" in command_lower:
+        if not destructive_file_actions_enabled():
+            return destructive_action_block_message()
         item = await search_item(command, index, "folder") or await search_item(command, index, "file")
         if item:
             return await delete_item(item["path"])
