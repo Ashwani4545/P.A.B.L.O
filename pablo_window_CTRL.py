@@ -4,11 +4,12 @@ import logging
 import sys
 import asyncio
 from fuzzywuzzy import process
+from pablo_security import desktop_control_enabled, desktop_control_block_message
 
 try:
     from livekit.agents import function_tool
 except ImportError:
-    def function_tool(func): 
+    def function_tool(func):
         return func
 
 try:
@@ -23,12 +24,11 @@ try:
 except ImportError:
     gw = None
 
-# Setup encoding and logger
-sys.stdout.reconfigure(encoding='utf-8')
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# App command map
 APP_MAPPINGS = {
     "notepad": "notepad",
     "calculator": "calc",
@@ -42,17 +42,13 @@ APP_MAPPINGS = {
     "postman": "C:\\Users\\gaura\\AppData\\Local\\Postman\\Postman.exe"
 }
 
-# -------------------------
-# Global focus utility
-# -------------------------
+
 async def focus_window(title_keyword: str) -> bool:
     if not gw:
-        logger.warning("⚠ pygetwindow")
+        logger.warning("pygetwindow is unavailable.")
         return False
-
-    await asyncio.sleep(1.5)  # Give time for window to appear
+    await asyncio.sleep(1.5)
     title_keyword = title_keyword.lower().strip()
-
     for window in gw.getAllWindows():
         if title_keyword in window.title.lower():
             if window.isMinimized:
@@ -61,59 +57,73 @@ async def focus_window(title_keyword: str) -> bool:
             return True
     return False
 
-# Index files/folders
+
 async def index_items(base_dirs):
     item_index = []
     for base_dir in base_dirs:
         for root, dirs, files in os.walk(base_dir):
-            for d in dirs:
-                item_index.append({"name": d, "path": os.path.join(root, d), "type": "folder"})
-            for f in files:
-                item_index.append({"name": f, "path": os.path.join(root, f), "type": "file"})
-    logger.info(f"✅ Indexed {len(item_index)} items.")
+            for directory in dirs:
+                item_index.append({"name": directory, "path": os.path.join(root, directory), "type": "folder"})
+            for filename in files:
+                item_index.append({"name": filename, "path": os.path.join(root, filename), "type": "file"})
+    logger.info("Indexed %s filesystem items.", len(item_index))
     return item_index
+
 
 async def search_item(query, index, item_type):
     filtered = [item for item in index if item["type"] == item_type]
     choices = [item["name"] for item in filtered]
     if not choices:
         return None
-    best_match, score = process.extractOne(query, choices)
-    logger.info(f"🔍 Matched '{query}' to '{best_match}' with score {score}")
+    match = process.extractOne(query, choices)
+    if not match:
+        return None
+    best_match, score = match
+    logger.info("Filesystem query matched an item with score %s.", score)
     if score > 70:
-        for item in filtered:
-            if item["name"] == best_match:
-                return item
+        return next((item for item in filtered if item["name"] == best_match), None)
     return None
 
-# File/folder actions
+
 async def open_folder(path):
     try:
-        os.startfile(path) if os.name == 'nt' else subprocess.call(['xdg-open', path])
+        if os.name == "nt":
+            os.startfile(path)
+        else:
+            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", path])
         await focus_window(os.path.basename(path))
-    except Exception as e:
-        logger.error(f"❌ फ़ाइल open करने में error आया। {e}")
+    except Exception:
+        logger.exception("Failed to open folder.")
+
 
 async def play_file(path):
     try:
-        os.startfile(path) if os.name == 'nt' else subprocess.call(['xdg-open', path])
+        if os.name == "nt":
+            os.startfile(path)
+        else:
+            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", path])
         await focus_window(os.path.basename(path))
-    except Exception as e:
-        logger.error(f"❌ फ़ाइल open करने में error आया।: {e}")
+    except Exception:
+        logger.exception("Failed to open file.")
+
 
 async def create_folder(path):
     try:
         os.makedirs(path, exist_ok=True)
-        return f"✅ Folder create हो गया।: {path}"
-    except Exception as e:
-        return f"❌ फ़ाइल create करने में error आया।: {e}"
+        return f"Folder created: {path}"
+    except Exception as exc:
+        logger.exception("Folder creation failed.")
+        return f"Folder creation failed: {exc}"
+
 
 async def rename_item(old_path, new_path):
     try:
         os.rename(old_path, new_path)
-        return f"✅ नाम बदलकर {new_path} कर दिया गया।"
-    except Exception as e:
-        return f"❌ नाम बदलना fail हो गया: {e}"
+        return f"Renamed item to {new_path}"
+    except Exception as exc:
+        logger.exception("Rename failed.")
+        return f"Rename failed: {exc}"
+
 
 async def delete_item(path):
     try:
@@ -121,77 +131,93 @@ async def delete_item(path):
             os.rmdir(path)
         else:
             os.remove(path)
-        return f"🗑️ Deleted: {path}"
-    except Exception as e:
-        return f"❌ Delete नहीं हुआ।: {e}"
+        return f"Deleted: {path}"
+    except Exception as exc:
+        logger.exception("Delete failed.")
+        return f"Delete failed: {exc}"
 
-# App control
+
 @function_tool
 async def open(app_title: str) -> str:
+    if not desktop_control_enabled():
+        return desktop_control_block_message()
     app_title = app_title.lower().strip()
     app_command = APP_MAPPINGS.get(app_title, app_title)
     try:
-        await asyncio.create_subprocess_shell(f'start "" "{app_command}"', shell=True)
-        focused = await focus_window(app_title)
-        if focused:
-            return f"🚀 App launch हुआ और focus में है: {app_title}."
+        if os.name == "nt":
+            # Do not interpolate arbitrary user input into a shell command.
+            if app_title not in APP_MAPPINGS:
+                return "That application is not in the approved application list."
+            subprocess.Popen([app_command], shell=False)
         else:
-            return f"🚀 {app_title} Launch किया गया, लेकिन window पर focus नहीं हो पाया।"
-    except Exception as e:
-        return f"❌ {app_title} Launch नहीं हो पाया।: {e}"
+            if app_title not in APP_MAPPINGS:
+                return "That application is not in the approved application list."
+            subprocess.Popen([app_command])
+        focused = await focus_window(app_title)
+        return f"Opened {app_title}." if focused else f"Launched {app_title}; window focus was unavailable."
+    except Exception:
+        logger.exception("Application launch failed.")
+        return f"Could not launch {app_title}."
+
 
 @function_tool
 async def close(window_title: str) -> str:
+    if not desktop_control_enabled():
+        return desktop_control_block_message()
     if not win32gui:
-        return "❌ win32gui"
+        return "Window closing is supported only on Windows."
+    closed = False
 
-    def enumHandler(hwnd, _):
-        if win32gui.IsWindowVisible(hwnd):
-            if window_title.lower() in win32gui.GetWindowText(hwnd).lower():
-                win32gui.PostMessage(hwnd, win32con.WM_CLOSE, 0, 0)
+    def enum_handler(hwnd, _):
+        nonlocal closed
+        if win32gui.IsWindowVisible(hwnd) and window_title.lower() in win32gui.GetWindowText(hwnd).lower():
+            win32gui.PostMessage(hwnd, win32con.WM_CLOSE, 0, 0)
+            closed = True
 
-    win32gui.EnumWindows(enumHandler, None)
-    return f"❌ Window बंद हो गई है।: {window_title}"
+    win32gui.EnumWindows(enum_handler, None)
+    return f"Close request sent for {window_title}." if closed else "No matching window found."
 
-# Pablo command logic
+
 @function_tool
 async def folder_file(command: str) -> str:
-    folders_to_index = ["D:/"]
+    if not desktop_control_enabled():
+        return desktop_control_block_message()
+    folders_to_index = ["D:/"] if os.path.isdir("D:/") else [os.path.expanduser("~")]
     index = await index_items(folders_to_index)
     command_lower = command.lower()
 
     if "create folder" in command_lower:
-        folder_name = command.replace("create folder", "").strip()
-        path = os.path.join("D:/", folder_name)
-        return await create_folder(path)
+        folder_name = command_lower.replace("create folder", "", 1).strip()
+        if not folder_name or os.path.basename(folder_name) != folder_name:
+            return "Please provide a simple folder name, not a path."
+        return await create_folder(os.path.join(folders_to_index[0], folder_name))
 
     if "rename" in command_lower:
-        parts = command_lower.replace("rename", "").strip().split("to")
+        parts = command_lower.replace("rename", "", 1).strip().split("to", 1)
         if len(parts) == 2:
-            old_name = parts[0].strip()
-            new_name = parts[1].strip()
-            item = await search_item(old_name, index, "folder")
+            item = await search_item(parts[0].strip(), index, "folder")
             if item:
-                new_path = os.path.join(os.path.dirname(item["path"]), new_name)
-                return await rename_item(item["path"], new_path)
-        return "❌ rename command valid नहीं है।"
+                new_name = parts[1].strip()
+                if not new_name or os.path.basename(new_name) != new_name:
+                    return "Please provide a simple new folder name."
+                return await rename_item(item["path"], os.path.join(os.path.dirname(item["path"]), new_name))
+        return "Rename command is invalid or item was not found."
 
     if "delete" in command_lower:
         item = await search_item(command, index, "folder") or await search_item(command, index, "file")
         if item:
             return await delete_item(item["path"])
-        return "❌ Delete करने के लिए item नहीं मिला।"
+        return "Item to delete was not found."
 
     if "folder" in command_lower or "open folder" in command_lower:
         item = await search_item(command, index, "folder")
         if item:
             await open_folder(item["path"])
-            return f"✅ Folder opened: {item['name']}"
-        return "❌ Folder नहीं मिला।."
+            return f"Opened folder: {item['name']}"
+        return "Folder not found."
 
     item = await search_item(command, index, "file")
     if item:
         await play_file(item["path"])
-        return f"✅ File opened: {item['name']}"
-
-    return "⚠ कुछ भी match नहीं हुआ।"
+        return f"Opened file: {item['name']}"
+    return "No matching item was found."
