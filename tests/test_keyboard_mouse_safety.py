@@ -18,6 +18,23 @@ def load_controller_module():
     class Key:
         enter = "enter"
         space = "space"
+        tab = "tab"
+        shift = "shift"
+        ctrl = "ctrl"
+        alt = "alt"
+        esc = "esc"
+        backspace = "backspace"
+        delete = "delete"
+        up = "up"
+        down = "down"
+        left = "left"
+        right = "right"
+        caps_lock = "caps_lock"
+        cmd = "cmd"
+        home = "home"
+        end = "end"
+        page_up = "page_up"
+        page_down = "page_down"
 
     class Button:
         left = "left"
