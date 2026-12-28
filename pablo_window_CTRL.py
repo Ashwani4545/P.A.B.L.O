@@ -1,5 +1,6 @@
 import os
 import subprocess
+import shutil
 import logging
 import sys
 import asyncio
@@ -36,18 +37,54 @@ if hasattr(sys.stdout, "reconfigure"):
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Application discovery uses PATH and standard Windows install locations.
+# No developer-specific user profile paths are hard-coded.
 APP_MAPPINGS = {
-    "notepad": "notepad",
-    "calculator": "calc",
-    "chrome": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "vlc": "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe",
-    "command prompt": "cmd",
-    "control panel": "control",
-    "settings": "start ms-settings:",
-    "paint": "mspaint",
-    "vs code": "C:\\Users\\gaura\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
-    "postman": "C:\\Users\\gaura\\AppData\\Local\\Postman\\Postman.exe"
+    "notepad": ("notepad.exe",),
+    "calculator": ("calc.exe",),
+    "chrome": (
+        "chrome.exe",
+        r"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+        r"C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+        r"%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe",
+    ),
+    "vlc": (
+        "vlc.exe",
+        r"C:\\Program Files\\VideoLAN\\VLC\\vlc.exe",
+        r"C:\\Program Files (x86)\\VideoLAN\\VLC\\vlc.exe",
+    ),
+    "command prompt": ("cmd.exe",),
+    "control panel": ("control.exe",),
+    "paint": ("mspaint.exe",),
+    "vs code": (
+        "code.cmd",
+        "code.exe",
+        r"%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+        r"%ProgramFiles%\\Microsoft VS Code\\Code.exe",
+    ),
+    "postman": (
+        "Postman.exe",
+        r"%LOCALAPPDATA%\\Postman\\Postman.exe",
+        r"%ProgramFiles%\\Postman\\Postman.exe",
+    ),
 }
+
+
+def resolve_app_command(app_title: str):
+    """Resolve an approved application without shell parsing or user-specific paths."""
+    candidates = APP_MAPPINGS.get(app_title.lower().strip())
+    if not candidates:
+        return None
+
+    for candidate in candidates:
+        expanded = os.path.expandvars(candidate)
+        if os.path.isabs(expanded) and os.path.isfile(expanded):
+            return expanded
+        located = shutil.which(candidate)
+        if located:
+            return located
+    return None
+
 
 
 async def focus_window(title_keyword: str) -> bool:
@@ -151,14 +188,23 @@ async def open(app_title: str) -> str:
     if not desktop_control_enabled():
         return desktop_control_block_message()
     app_title = app_title.lower().strip()
-    app_command = APP_MAPPINGS.get(app_title)
+    if app_title == "settings":
+        if os.name != "nt":
+            return "Windows Settings is available only on Windows."
+        try:
+            os.startfile("ms-settings:")
+            return "Opened Windows Settings."
+        except Exception:
+            logger.exception("Windows Settings launch failed.")
+            return "Could not launch Windows Settings."
+
+    app_command = resolve_app_command(app_title)
     if not app_command:
+        if app_title in APP_MAPPINGS:
+            return f"{app_title} was not found in standard install locations or PATH."
         return "That application is not in the approved application list."
     try:
-        if app_title == "settings" and os.name == "nt":
-            os.startfile("ms-settings:")
-        else:
-            subprocess.Popen([app_command], shell=False)
+        subprocess.Popen([app_command], shell=False)
         focused = await focus_window(app_title)
         return f"Opened {app_title}." if focused else f"Launched {app_title}; window focus was unavailable."
     except Exception:
