@@ -1,3 +1,5 @@
+import os
+import tempfile
 import unittest
 from pablo_app_launcher import APP_MAPPINGS, resolve_app_command
 
@@ -15,6 +17,20 @@ class AppLauncherTests(unittest.TestCase):
 
         self.assertEqual(resolve_app_command("Chrome", which=fake_which), r"C:\\Apps\\chrome.exe")
         self.assertEqual(calls[0], "chrome.exe")
+
+    def test_standard_user_install_path_is_expanded(self):
+        with tempfile.TemporaryDirectory() as local_app_data:
+            app_dir = os.path.join(local_app_data, "Postman")
+            os.makedirs(app_dir)
+            executable = os.path.join(app_dir, "Postman.exe")
+            with open(executable, "w", encoding="utf-8") as handle:
+                handle.write("test")
+            result = resolve_app_command(
+                "postman",
+                which=lambda _candidate: None,
+                environ={"LOCALAPPDATA": local_app_data},
+            )
+            self.assertEqual(result, executable)
 
     def test_application_names_are_allowlisted(self):
         self.assertIn("notepad", APP_MAPPINGS)
