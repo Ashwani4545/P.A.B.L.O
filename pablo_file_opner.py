@@ -5,7 +5,7 @@ import logging
 import asyncio
 from fuzzywuzzy import process
 from livekit.agents import function_tool
-from pablo_security import desktop_control_enabled, desktop_control_block_message
+from pablo_security import (desktop_control_enabled, desktop_control_block_message, user_content_directories, safe_to_open_file)
 
 try:
     import pygetwindow as gw
@@ -43,11 +43,13 @@ async def index_files(base_dirs):
             continue
         for root, _, files in os.walk(base_dir):
             for filename in files:
-                file_index.append({
-                    "name": filename,
-                    "path": os.path.join(root, filename),
-                    "type": "file",
-                })
+                file_path = os.path.join(root, filename)
+                if safe_to_open_file(file_path):
+                    file_index.append({
+                        "name": filename,
+                        "path": file_path,
+                        "type": "file",
+                    })
     logger.info("Indexed %s files.", len(file_index))
     return file_index
 
@@ -91,6 +93,8 @@ async def handle_command(command, index):
 async def Play_file(name: str) -> str:
     if not desktop_control_enabled():
         return desktop_control_block_message()
-    folders_to_index = ["D:/"] if os.path.isdir("D:/") else [os.path.expanduser("~")]
+    folders_to_index = user_content_directories()
+    if not folders_to_index:
+        return "No standard user folders (Desktop, Documents, Downloads, Pictures, Music, Videos) were found."
     index = await index_files(folders_to_index)
     return await handle_command(name.strip(), index)
