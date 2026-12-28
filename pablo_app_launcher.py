@@ -46,6 +46,8 @@ def resolve_app_command(app_title: str, which=shutil.which, environ=None):
         if environ is not None:
             for key, value in environment.items():
                 expanded = expanded.replace("%" + key + "%", value)
+        if os.name != "nt":
+            expanded = expanded.replace(chr(92), os.sep)
         if os.path.isabs(expanded) and os.path.isfile(expanded):
             return expanded
         located = which(candidate)
