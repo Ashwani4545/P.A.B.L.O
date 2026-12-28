@@ -1,12 +1,13 @@
-# Virtual environment
+# Virtual environments
 venv/
 .venv/
 Env/
 env/
 
-# Environment variables / Credentials
+# Environment files and credentials
 .env
-.env.local
+.env.*
+!.env.example
 
 # Python cache
 __pycache__/

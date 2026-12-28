@@ -1,0 +1,46 @@
+# P.A.B.L.O security model
+
+## Intended deployment
+
+P.A.B.L.O is a single-user assistant running on one trusted Windows computer. It does not implement an application login, password database, OAuth flow or multi-user account system. The intended identity boundary is the Windows account that owns the local project and its environment file.
+
+## Local-only session enforcement
+
+Start the assistant with:
+
+```powershell
+lk agent console agent.py
+```
+
+LiveKit console mode runs the agent in a simulated local session and does not connect the media session to a LiveKit Cloud room. The entrypoint calls `require_local_console(ctx)`, which checks the documented `ctx.is_fake_job()` marker and rejects ordinary LiveKit worker jobs. This prevents the project from accidentally running its desktop-control tools for remote room participants.
+
+Do not start this local-only build with `lk agent dev` or `lk agent start`. The entrypoint is expected to reject those remote worker jobs.
+
+## Local secrets
+
+1. Copy `.env.example` to `.env`.
+2. Add the Google AI API key and optional Google Search/OpenWeather keys.
+3. Keep `.env` on the Windows machine and never commit or share it.
+4. `.gitignore` excludes `.env` and other local environment files while allowing `.env.example`.
+5. If any API key was ever committed or shared, revoke and rotate it with its provider.
+
+LiveKit Cloud URL/API credentials are not required for local console mode. Google Gemini Realtime, Google Custom Search and OpenWeather are external services; their API calls still require internet access and send relevant data to those providers.
+
+## Desktop automation controls
+
+Desktop automation is disabled by default:
+
+- `PABLO_ENABLE_DESKTOP_CONTROL=false`
+- `PABLO_CONTROL_TIMEOUT_SECONDS=15`
+- `PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=false`
+
+Set `PABLO_ENABLE_DESKTOP_CONTROL=true` only when you intend to allow local keyboard/mouse/window/file actions. The keyboard/mouse controller serializes tool calls, uses a short activation window, and deactivates in a `finally` block. The maximum configured activation window is 60 seconds.
+
+Rename and delete operations require the separate `PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=true` setting. Keep this disabled unless you explicitly need those operations.
+
+## Scope and limitations
+
+- The local-console check is a deployment-mode guard, not a cryptographic user login.
+- Windows account security protects the local process and `.env`; anyone with access to the same Windows account can run or change the assistant.
+- Do not share the desktop session or expose the worker to remote users.
+- If remote or multi-user access is introduced later, remove this local-only assumption and implement trusted identity, server-issued LiveKit tokens and per-user authorization before exposing desktop tools.

@@ -4,7 +4,15 @@ import logging
 import sys
 import asyncio
 from fuzzywuzzy import process
-from pablo_security import desktop_control_enabled, desktop_control_block_message
+from pablo_app_launcher import APP_MAPPINGS, resolve_app_command
+from pablo_security import (
+    desktop_control_enabled,
+    desktop_control_block_message,
+    destructive_file_actions_enabled,
+    destructive_action_block_message,
+    user_content_directories,
+    safe_to_open_file,
+)
 
 try:
     from livekit.agents import function_tool
@@ -29,20 +37,6 @@ if hasattr(sys.stdout, "reconfigure"):
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-APP_MAPPINGS = {
-    "notepad": "notepad",
-    "calculator": "calc",
-    "chrome": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "vlc": "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe",
-    "command prompt": "cmd",
-    "control panel": "control",
-    "settings": "start ms-settings:",
-    "paint": "mspaint",
-    "vs code": "C:\\Users\\gaura\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
-    "postman": "C:\\Users\\gaura\\AppData\\Local\\Postman\\Postman.exe"
-}
-
-
 async def focus_window(title_keyword: str) -> bool:
     if not gw:
         logger.warning("pygetwindow is unavailable.")
@@ -65,7 +59,9 @@ async def index_items(base_dirs):
             for directory in dirs:
                 item_index.append({"name": directory, "path": os.path.join(root, directory), "type": "folder"})
             for filename in files:
-                item_index.append({"name": filename, "path": os.path.join(root, filename), "type": "file"})
+                file_path = os.path.join(root, filename)
+                if safe_to_open_file(file_path):
+                    item_index.append({"name": filename, "path": file_path, "type": "file"})
     logger.info("Indexed %s filesystem items.", len(item_index))
     return item_index
 
@@ -142,17 +138,23 @@ async def open(app_title: str) -> str:
     if not desktop_control_enabled():
         return desktop_control_block_message()
     app_title = app_title.lower().strip()
-    app_command = APP_MAPPINGS.get(app_title, app_title)
+    if app_title == "settings":
+        if os.name != "nt":
+            return "Windows Settings is available only on Windows."
+        try:
+            os.startfile("ms-settings:")
+            return "Opened Windows Settings."
+        except Exception:
+            logger.exception("Windows Settings launch failed.")
+            return "Could not launch Windows Settings."
+
+    app_command = resolve_app_command(app_title)
+    if not app_command:
+        if app_title in APP_MAPPINGS:
+            return f"{app_title} was not found in standard install locations or PATH."
+        return "That application is not in the approved application list."
     try:
-        if os.name == "nt":
-            # Do not interpolate arbitrary user input into a shell command.
-            if app_title not in APP_MAPPINGS:
-                return "That application is not in the approved application list."
-            subprocess.Popen([app_command], shell=False)
-        else:
-            if app_title not in APP_MAPPINGS:
-                return "That application is not in the approved application list."
-            subprocess.Popen([app_command])
+        subprocess.Popen([app_command], shell=False)
         focused = await focus_window(app_title)
         return f"Opened {app_title}." if focused else f"Launched {app_title}; window focus was unavailable."
     except Exception:
@@ -182,7 +184,9 @@ async def close(window_title: str) -> str:
 async def folder_file(command: str) -> str:
     if not desktop_control_enabled():
         return desktop_control_block_message()
-    folders_to_index = ["D:/"] if os.path.isdir("D:/") else [os.path.expanduser("~")]
+    folders_to_index = user_content_directories()
+    if not folders_to_index:
+        return "No standard user folders (Desktop, Documents, Downloads, Pictures, Music, Videos) were found."
     index = await index_items(folders_to_index)
     command_lower = command.lower()
 
@@ -190,9 +194,13 @@ async def folder_file(command: str) -> str:
         folder_name = command_lower.replace("create folder", "", 1).strip()
         if not folder_name or os.path.basename(folder_name) != folder_name:
             return "Please provide a simple folder name, not a path."
-        return await create_folder(os.path.join(folders_to_index[0], folder_name))
+        documents_dir = os.path.join(os.path.expanduser("~"), "Documents")
+        os.makedirs(documents_dir, exist_ok=True)
+        return await create_folder(os.path.join(documents_dir, folder_name))
 
     if "rename" in command_lower:
+        if not destructive_file_actions_enabled():
+            return destructive_action_block_message()
         parts = command_lower.replace("rename", "", 1).strip().split("to", 1)
         if len(parts) == 2:
             item = await search_item(parts[0].strip(), index, "folder")
@@ -204,6 +212,8 @@ async def folder_file(command: str) -> str:
         return "Rename command is invalid or item was not found."
 
     if "delete" in command_lower:
+        if not destructive_file_actions_enabled():
+            return destructive_action_block_message()
         item = await search_item(command, index, "folder") or await search_item(command, index, "file")
         if item:
             return await delete_item(item["path"])
@@ -217,7 +227,7 @@ async def folder_file(command: str) -> str:
         return "Folder not found."
 
     item = await search_item(command, index, "file")
-    if item:
+    if item and safe_to_open_file(item["path"]):
         await play_file(item["path"])
         return f"Opened file: {item['name']}"
     return "No matching item was found."
