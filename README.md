@@ -7,7 +7,7 @@
 - Voice conversation using the Google Realtime model.
 - Google Custom Search and current date/time.
 - Weather lookup through OpenWeather.
-- Open approved applications and close matching windows.
+- Open allowlisted applications using PATH or standard Windows install locations (without hard-coded developer profile paths), and close matching windows.
 - Search/open supported documents and media only within standard user folders (Desktop, Documents, Downloads, Pictures, Music and Videos); executable and script files are excluded.
 - Create folders under Documents; rename/delete remain separately opt-in.
 - Keyboard, mouse, scrolling, hotkeys, volume and swipe actions.
@@ -97,11 +97,12 @@ Change `PABLO_ENABLE_DESKTOP_CONTROL=true` only when you want to allow P.A.B.L.O
 | `pablo_security.py` | Local-only session check and desktop safety switches |
 | `keyboard_mouse_CTRL.py` | Keyboard, mouse and volume tools |
 | `pablo_window_CTRL.py` | Application, window and folder tools |
+| `pablo_app_launcher.py` | Safe allowlisted application discovery |
 | `pablo_file_opner.py` | Local file-opening tool |
 | `pablo_google_search.py` | Google Custom Search and date/time tools |
 | `pablo_get_whether.py` | OpenWeather tool |
 | `pablo_prompts.py` | Assistant behavior and greeting prompts |
-| `tests/` | Security-policy tests |
+| `tests/` | Security and application-discovery tests |
 | `run_pablo.bat` | Windows local launcher |
 
 ## Run the security tests
