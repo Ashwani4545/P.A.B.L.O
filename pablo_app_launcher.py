@@ -22,7 +22,6 @@ APP_MAPPINGS = {
     "control panel": ("control.exe",),
     "paint": ("mspaint.exe",),
     "vs code": (
-        "code.cmd",
         "code.exe",
         r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe",
         r"%ProgramFiles%\Microsoft VS Code\Code.exe",
