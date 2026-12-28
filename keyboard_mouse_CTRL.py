@@ -36,20 +36,25 @@ class SafeController:
 
     def log(self, action: str):
         # Never pass user-entered text or credentials to this method.
-        with open("control_log.txt", "a", encoding="utf-8") as log_file:
-            log_file.write(f"{datetime.now().isoformat()}: {action}\n")
+        # Logging must not leave desktop control active if the log is unavailable.
+        try:
+            with open("control_log.txt", "a", encoding="utf-8") as log_file:
+                log_file.write(f"{datetime.now().isoformat()}: {action}\n")
+        except OSError:
+            pass
 
     def activate(self) -> bool:
         if not desktop_control_enabled():
-            self.active = False
-            self.activation_deadline = 0.0
+            self.deactivate()
             return False
 
         try:
             timeout = float(os.getenv("PABLO_CONTROL_TIMEOUT_SECONDS", "15"))
-        except ValueError:
+        except (TypeError, ValueError):
             timeout = 15.0
-        timeout = min(max(timeout, 1.0), 60.0)
+        if not (timeout > 0):
+            timeout = 15.0
+        timeout = min(timeout, 60.0)
 
         self.active = True
         self.activation_deadline = time.monotonic() + timeout
@@ -58,6 +63,7 @@ class SafeController:
 
     def deactivate(self):
         was_active = self.active
+        # Clear state before logging so an I/O failure cannot preserve activation.
         self.active = False
         self.activation_deadline = 0.0
         if was_active:
@@ -66,10 +72,17 @@ class SafeController:
     def is_active(self) -> bool:
         if not self.active:
             return False
-        if time.monotonic() >= self.activation_deadline:
+        if time.monotonic() >= self.activation_deadline or not desktop_control_enabled():
             self.deactivate()
             return False
-        return desktop_control_enabled()
+        return True
+
+    def press_and_release(self, key):
+        """Release a key even if pressing or subsequent work raises."""
+        try:
+            self.keyboard.press(key)
+        finally:
+            self.keyboard.release(key)
 
     async def move_cursor(self, direction: str, distance: int = 100):
         if not self.is_active():
@@ -123,8 +136,7 @@ class SafeController:
                 break
             if char.isprintable():
                 try:
-                    self.keyboard.press(char)
-                    self.keyboard.release(char)
+                    self.press_and_release(char)
                     typed += 1
                 except Exception:
                     continue
@@ -140,8 +152,7 @@ class SafeController:
             return f"Invalid key: {key}"
         resolved = self.resolve_key(key)
         try:
-            self.keyboard.press(resolved)
-            self.keyboard.release(resolved)
+            self.press_and_release(resolved)
         except Exception:
             return f"Failed to press key: {key}"
         self.log(f"Pressed key: {key}.")
