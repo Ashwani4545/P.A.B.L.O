@@ -9,6 +9,8 @@ from pablo_security import (
     desktop_control_block_message,
     destructive_file_actions_enabled,
     destructive_action_block_message,
+    user_content_directories,
+    safe_to_open_file,
 )
 
 try:
@@ -70,7 +72,9 @@ async def index_items(base_dirs):
             for directory in dirs:
                 item_index.append({"name": directory, "path": os.path.join(root, directory), "type": "folder"})
             for filename in files:
-                item_index.append({"name": filename, "path": os.path.join(root, filename), "type": "file"})
+                file_path = os.path.join(root, filename)
+                if safe_to_open_file(file_path):
+                    item_index.append({"name": filename, "path": file_path, "type": "file"})
     logger.info("Indexed %s filesystem items.", len(item_index))
     return item_index
 
@@ -184,7 +188,9 @@ async def close(window_title: str) -> str:
 async def folder_file(command: str) -> str:
     if not desktop_control_enabled():
         return desktop_control_block_message()
-    folders_to_index = ["D:/"] if os.path.isdir("D:/") else [os.path.expanduser("~")]
+    folders_to_index = user_content_directories()
+    if not folders_to_index:
+        return "No standard user folders (Desktop, Documents, Downloads, Pictures, Music, Videos) were found."
     index = await index_items(folders_to_index)
     command_lower = command.lower()
 
@@ -192,7 +198,9 @@ async def folder_file(command: str) -> str:
         folder_name = command_lower.replace("create folder", "", 1).strip()
         if not folder_name or os.path.basename(folder_name) != folder_name:
             return "Please provide a simple folder name, not a path."
-        return await create_folder(os.path.join(folders_to_index[0], folder_name))
+        documents_dir = os.path.join(os.path.expanduser("~"), "Documents")
+        os.makedirs(documents_dir, exist_ok=True)
+        return await create_folder(os.path.join(documents_dir, folder_name))
 
     if "rename" in command_lower:
         if not destructive_file_actions_enabled():
@@ -223,7 +231,7 @@ async def folder_file(command: str) -> str:
         return "Folder not found."
 
     item = await search_item(command, index, "file")
-    if item:
+    if item and safe_to_open_file(item["path"]):
         await play_file(item["path"])
         return f"Opened file: {item['name']}"
     return "No matching item was found."
