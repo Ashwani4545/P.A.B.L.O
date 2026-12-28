@@ -1,36 +1,46 @@
-# Security notes
+# P.A.B.L.O security model
 
-## Current authentication status
+## Intended deployment
 
-P.A.B.L.O currently runs as a LiveKit Agents worker. The repository does not contain an application login screen, password store, user database, OAuth callback, or application-issued user session. The desktop-control switches below are **not** a substitute for user authentication or per-user authorization.
+P.A.B.L.O is a single-user assistant running on one trusted Windows computer. It does not implement an application login, password database, OAuth flow or multi-user account system. The intended identity boundary is the Windows account that owns the local project and its environment file.
 
-Before exposing P.A.B.L.O to multiple users or remote clients, implement a trusted identity flow that:
-1. Authenticates users in a backend you control.
-2. Issues short-lived LiveKit access tokens from that backend only.
-3. Restricts each token to the intended room and participant identity.
-4. Checks the connected participant identity against an authorization policy before enabling privileged tools.
-5. Separates normal assistant permissions from desktop-control and destructive file-operation permissions.
-6. Revokes sessions on logout and applies short token/session lifetimes.
+## Local-only session enforcement
 
-Never put the LiveKit API secret or third-party API keys in browser/client code. Do not accept a participant identity supplied by an untrusted client as proof of identity; the LiveKit server must validate its signed access token.
+Start the assistant with:
 
-## Local environment setup
+```powershell
+lk agent console agent.py
+```
 
-1. Copy .env.example to .env.
-2. Fill in credentials locally.
-3. Keep .env out of version control. .gitignore excludes .env and other .env.* files while allowing .env.example.
-4. Rotate any credential immediately if it was ever committed or shared.
+LiveKit console mode runs the agent in a simulated local session and does not connect the media session to a LiveKit Cloud room. The entrypoint calls `require_local_console(ctx)`, which checks the documented `ctx.is_fake_job()` marker and rejects ordinary LiveKit worker jobs. This prevents the project from accidentally running its desktop-control tools for remote room participants.
+
+Do not start this local-only build with `lk agent dev` or `lk agent start`. The entrypoint is expected to reject those remote worker jobs.
+
+## Local secrets
+
+1. Copy `.env.example` to `.env`.
+2. Add the Google AI API key and optional Google Search/OpenWeather keys.
+3. Keep `.env` on the Windows machine and never commit or share it.
+4. `.gitignore` excludes `.env` and other local environment files while allowing `.env.example`.
+5. If any API key was ever committed or shared, revoke and rotate it with its provider.
+
+LiveKit Cloud URL/API credentials are not required for local console mode. Google Gemini Realtime, Google Custom Search and OpenWeather are external services; their API calls still require internet access and send relevant data to those providers.
 
 ## Desktop automation controls
 
 Desktop automation is disabled by default:
 
-- PABLO_ENABLE_DESKTOP_CONTROL=false
-- PABLO_CONTROL_TIMEOUT_SECONDS=15
-- PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=false
+- `PABLO_ENABLE_DESKTOP_CONTROL=false`
+- `PABLO_CONTROL_TIMEOUT_SECONDS=15`
+- `PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=false`
 
-Set PABLO_ENABLE_DESKTOP_CONTROL=true only on a trusted local machine where you intend to allow the assistant to control the desktop. The keyboard/mouse controller serializes tool actions, closes its temporary activation window in a finally block, and limits the activation window to at most 60 seconds.
+Set `PABLO_ENABLE_DESKTOP_CONTROL=true` only when you intend to allow local keyboard/mouse/window/file actions. The keyboard/mouse controller serializes tool calls, uses a short activation window, and deactivates in a `finally` block. The maximum configured activation window is 60 seconds.
 
-Rename and delete operations require the separate PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=true setting.
+Rename and delete operations require the separate `PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=true` setting. Keep this disabled unless you explicitly need those operations.
 
-These environment switches do not establish who is speaking to the agent. Do not deploy the current worker as a multi-user remote desktop-control service until participant authentication and authorization are implemented.
+## Scope and limitations
+
+- The local-console check is a deployment-mode guard, not a cryptographic user login.
+- Windows account security protects the local process and `.env`; anyone with access to the same Windows account can run or change the assistant.
+- Do not share the desktop session or expose the worker to remote users.
+- If remote or multi-user access is introduced later, remove this local-only assumption and implement trusted identity, server-issued LiveKit tokens and per-user authorization before exposing desktop tools.
