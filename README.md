@@ -8,7 +8,8 @@
 - Google Custom Search and current date/time.
 - Weather lookup through OpenWeather.
 - Open approved applications and close matching windows.
-- Search/open local files and folders.
+- Search/open supported documents and media only within standard user folders (Desktop, Documents, Downloads, Pictures, Music and Videos); executable and script files are excluded.
+- Create folders under Documents; rename/delete remain separately opt-in.
 - Keyboard, mouse, scrolling, hotkeys, volume and swipe actions.
 
 Only describe features that exist in the current source as implemented. Face recognition, a GUI login, email sending, reminders, smart-home control and persistent conversational memory are not part of the current implementation.
