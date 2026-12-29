@@ -32,12 +32,12 @@ def format_search_results(items) -> str:
         parsed = urlparse(link)
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             link = "Link unavailable"
-        formatted.append(f"{len(formatted) + 1}. {title}\\n{link}\\n{snippet}")
+        formatted.append(f"{len(formatted) + 1}. {title}\n{link}\n{snippet}")
 
     if not formatted:
         return "No usable search results were returned."
     # Keep a single tool response within a predictable context budget.
-    return "\\n\\n".join(formatted)[:3000]
+    return "\n\n".join(formatted)[:3000]
 
 
 @function_tool
