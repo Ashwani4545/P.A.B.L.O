@@ -42,6 +42,7 @@ class AppLauncherTests(unittest.TestCase):
             app_dir.mkdir()
             executable = app_dir / "Postman.exe"
             executable.write_text("placeholder")
+            executable.chmod(0o755)
             result = resolve_app_command(
                 "postman",
                 which=lambda _candidate: None,
