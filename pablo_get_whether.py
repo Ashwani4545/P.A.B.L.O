@@ -48,10 +48,10 @@ async def get_weather(city: str = "") -> str:
         if not 0 <= humidity <= 100:
             raise ValueError("Invalid humidity")
         return (
-            f"Weather in {city}:\\n"
-            f"- Condition: {weather[:100].title()}\\n"
-            f"- Temperature: {temperature}°C\\n"
-            f"- Humidity: {humidity}%\\n"
+            f"Weather in {city}:\n"
+            f"- Condition: {weather[:100].title()}\n"
+            f"- Temperature: {temperature}°C\n"
+            f"- Humidity: {humidity}%\n"
             f"- Wind Speed: {wind_speed} m/s"
         )
     except (requests.RequestException, ValueError, TypeError, KeyError, IndexError):
