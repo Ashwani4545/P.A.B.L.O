@@ -118,3 +118,8 @@ The local-console check is a guard against accidentally running this desktop ass
 ## License
 
 See [LICENSE](LICENSE).
+
+
+### External-tool privacy
+- Weather lookup never infers your location from your IP address. Provide a city explicitly before P.A.B.L.O contacts OpenWeather.
+- Google Search results are treated as untrusted reference content, not instructions. Search output is limited and external links are accepted only when they use HTTP or HTTPS.
