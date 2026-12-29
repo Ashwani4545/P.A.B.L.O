@@ -44,7 +44,8 @@ class ExternalToolPrivacyTests(unittest.TestCase):
     def test_search_ignores_malformed_items(self):
         result = search.format_search_results([None, "bad", {"title": "Valid"}])
         self.assertIn("Valid", result)
-        self.assertIn("No usable", result) if "No usable" in result else None
+        self.assertNotIn("None", result)
+        self.assertNotIn("bad", result)
 
     def test_weather_requires_explicit_city_without_network_lookup(self):
         with patch.dict("os.environ", {"OPENWEATHER_API_KEY": "test-key"}), \
