@@ -4,32 +4,33 @@ import shutil
 from pathlib import Path
 
 APP_MAPPINGS = {
-    "notepad": (r"%SystemRoot%\\System32\\notepad.exe", "notepad.exe"),
-    "calculator": (r"%SystemRoot%\\System32\\calc.exe", "calc.exe"),
+    "notepad": (r"%SystemRoot%\System32\notepad.exe", "notepad.exe"),
+    "calculator": (r"%SystemRoot%\System32\calc.exe", "calc.exe"),
     "chrome": (
-        r"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-        r"C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-        r"%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe",
         "chrome.exe",
     ),
     "vlc": (
-        r"C:\\Program Files\\VideoLAN\\VLC\\vlc.exe",
-        r"C:\\Program Files (x86)\\VideoLAN\\VLC\\vlc.exe",
+        r"C:\Program Files\VideoLAN\VLC\vlc.exe",
+        r"C:\Program Files (x86)\VideoLAN\VLC\vlc.exe",
         "vlc.exe",
     ),
-    "control panel": (r"%SystemRoot%\\System32\\control.exe", "control.exe"),
-    "paint": (r"%SystemRoot%\\System32\\mspaint.exe", "mspaint.exe"),
+    "control panel": (r"%SystemRoot%\System32\control.exe", "control.exe"),
+    "paint": (r"%SystemRoot%\System32\mspaint.exe", "mspaint.exe"),
     "vs code": (
-        r"%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
-        r"%ProgramFiles%\\Microsoft VS Code\\Code.exe",
+        r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe",
+        r"%ProgramFiles%\Microsoft VS Code\Code.exe",
         "code.exe",
     ),
     "postman": (
-        r"%LOCALAPPDATA%\\Postman\\Postman.exe",
-        r"%ProgramFiles%\\Postman\\Postman.exe",
+        r"%LOCALAPPDATA%\Postman\Postman.exe",
+        r"%ProgramFiles%\Postman\Postman.exe",
         "Postman.exe",
     ),
 }
+
 
 def _expand_candidate(candidate, environment):
     expanded = candidate
@@ -52,18 +53,19 @@ def _trusted_executable(path, expected_name, environment):
             if resolved.suffix.casefold() != ".exe":
                 return None
             trusted_roots = [
-                environment.get("SystemRoot", r"C:\\Windows"),
-                environment.get("ProgramFiles", r"C:\\Program Files"),
-                environment.get("ProgramFiles(x86)", r"C:\\Program Files (x86)"),
+                environment.get("SystemRoot", r"C:\Windows"),
+                environment.get("ProgramFiles", r"C:\Program Files"),
+                environment.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
                 environment.get("LOCALAPPDATA", ""),
             ]
             for root in trusted_roots:
                 if not root:
                     continue
                 try:
+                    resolved_root = Path(root).resolve()
                     if os.path.commonpath(
-                        [os.path.normcase(str(resolved)), os.path.normcase(str(Path(root).resolve()))]
-                    ) == os.path.normcase(str(Path(root).resolve())):
+                        [os.path.normcase(str(resolved)), os.path.normcase(str(resolved_root))]
+                    ) == os.path.normcase(str(resolved_root)):
                         return str(resolved)
                 except (OSError, ValueError):
                     continue
