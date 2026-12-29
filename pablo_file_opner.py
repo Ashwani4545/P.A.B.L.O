@@ -3,9 +3,13 @@ import subprocess
 import sys
 import logging
 import asyncio
+from pathlib import Path
 from fuzzywuzzy import process
 from livekit.agents import function_tool
-from pablo_security import (desktop_control_enabled, desktop_control_block_message, user_content_directories, safe_to_open_file)
+from pablo_security import (
+    desktop_control_enabled, desktop_control_block_message,
+    user_content_directories, safe_to_open_file, safe_user_content_path,
+)
 
 try:
     import pygetwindow as gw
@@ -39,17 +43,18 @@ async def focus_window(title_keyword: str) -> bool:
 async def index_files(base_dirs):
     file_index = []
     for base_dir in base_dirs:
-        if not os.path.isdir(base_dir):
+        if safe_user_content_path(base_dir) is None:
             continue
-        for root, _, files in os.walk(base_dir):
+        for root, dirs, files in os.walk(base_dir, followlinks=False):
+            dirs[:] = [
+                name for name in dirs
+                if not (Path(root) / name).is_symlink()
+                and safe_user_content_path(str(Path(root) / name)) is not None
+            ]
             for filename in files:
-                file_path = os.path.join(root, filename)
+                file_path = str(Path(root) / filename)
                 if safe_to_open_file(file_path):
-                    file_index.append({
-                        "name": filename,
-                        "path": file_path,
-                        "type": "file",
-                    })
+                    file_index.append({"name": filename, "path": file_path, "type": "file"})
     logger.info("Indexed %s files.", len(file_index))
     return file_index
 
@@ -70,12 +75,15 @@ async def search_file(query, index):
 
 async def open_file(item):
     try:
+        path = safe_user_content_path(item.get("path", ""))
+        if path is None or not safe_to_open_file(str(path)):
+            return "The selected file is outside approved folders or is not a supported file type."
         if os.name == "nt":
-            os.startfile(item["path"])
+            os.startfile(str(path))
         else:
-            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", item["path"]])
-        await focus_window(item["name"])
-        return f"Opened file: {item['name']}"
+            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
+        await focus_window(path.name)
+        return f"Opened file: {path.name}"
     except Exception:
         logger.exception("Failed to open selected file.")
         return "Could not open the selected file."
