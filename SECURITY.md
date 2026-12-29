@@ -38,6 +38,10 @@ Set `PABLO_ENABLE_DESKTOP_CONTROL=true` only when you intend to allow local keyb
 
 Rename and delete operations require the separate `PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=true` setting. Keep this disabled unless you explicitly need those operations.
 
+## File access boundaries
+
+File discovery is limited to the standard user-content folders. Before a file or folder is opened or changed, P.A.B.L.O resolves its canonical path and verifies that it remains within one of those approved roots. Paths that escape through traversal or symlinks/junctions are rejected. File opening is additionally restricted to the document and media extension allowlist; scripts, executables and shortcuts are not opened by the file tools.
+
 ## Scope and limitations
 
 - The local-console check is a deployment-mode guard, not a cryptographic user login.
