@@ -7,7 +7,7 @@
 - Voice conversation using the Google Realtime model.
 - Google Custom Search and current date/time.
 - Weather lookup through OpenWeather.
-- Open allowlisted applications using PATH or standard Windows install locations (without hard-coded developer profile paths), open Windows Settings through its URI handler, and close matching windows.
+- Open allowlisted applications only from trusted Windows install locations, open Windows Settings through its URI handler, and close windows only by exact title match; the interactive command prompt is not allowlisted.
 - Search/open supported documents and media only within standard user folders (Desktop, Documents, Downloads, Pictures, Music and Videos); canonical path checks reject traversal and symlink/junction escapes, and executable/script files are excluded.
 - Create folders under Documents; rename/delete remain separately opt-in.
 - Keyboard, mouse, scrolling, hotkeys, volume and swipe actions.
