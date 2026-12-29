@@ -1,16 +1,9 @@
-"""Local-only security controls for P.A.B.L.O.
-
-P.A.B.L.O is designed for one person on one trusted Windows account. It does
-not implement an application login or multi-user authorization system.
-"""
+"""Local-only security controls for P.A.B.L.O."""
 import os
+from pathlib import Path
 
 
-# Only user-content locations are indexed; never crawl an entire drive.
 USER_CONTENT_DIR_NAMES = ("Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos")
-
-# Opening a file delegates it to its Windows default application. Exclude
-# scripts, installers, executables, shortcuts, and other active content.
 SAFE_OPEN_EXTENSIONS = {
     ".pdf", ".txt", ".md", ".rtf", ".doc", ".docx", ".odt",
     ".xls", ".xlsx", ".csv", ".ppt", ".pptx",
@@ -24,32 +17,66 @@ def _env_flag(name: str, default: str = "false") -> bool:
 
 
 def desktop_control_enabled() -> bool:
-    """Desktop automation is opt-in and disabled by default."""
     return _env_flag("PABLO_ENABLE_DESKTOP_CONTROL")
 
 
 def destructive_file_actions_enabled() -> bool:
-    """Rename/delete require a separate explicit opt-in."""
     return _env_flag("PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS")
 
 
 def user_content_directories():
-    """Return existing, standard user-content folders without crawling drives."""
-    home = os.path.expanduser("~")
+    """Return existing standard user-content folders, not whole-drive roots."""
+    home = Path.home()
     return [
-        os.path.join(home, name)
+        str(home / name)
         for name in USER_CONTENT_DIR_NAMES
-        if os.path.isdir(os.path.join(home, name))
+        if (home / name).is_dir()
     ]
 
 
-def safe_to_open_file(path: str) -> bool:
-    """Allow passive user documents/media, never executable or script formats."""
-    return os.path.splitext(path)[1].lower() in SAFE_OPEN_EXTENSIONS
+def safe_user_content_path(path: str, roots=None, *, must_exist: bool = True):
+    """Return a canonical path only when it remains inside an approved root.
+
+    resolve() follows symlinks/junctions before the containment check, so a
+    link inside Documents that targets another drive or private folder is
+    rejected. Non-existing destinations are allowed only for safe creation
+    or rename operations whose parent already exists inside an approved root.
+    """
+    try:
+        candidate = Path(path).expanduser()
+        if must_exist and not candidate.exists():
+            return None
+        if candidate.is_symlink():
+            return None
+        resolved = candidate.resolve(strict=must_exist)
+        approved_roots = user_content_directories() if roots is None else roots
+        for root in approved_roots:
+            root_path = Path(root).expanduser()
+            if not root_path.is_dir():
+                continue
+            resolved_root = root_path.resolve(strict=True)
+            try:
+                if os.path.commonpath(
+                    [os.path.normcase(str(resolved_root)), os.path.normcase(str(resolved))]
+                ) == os.path.normcase(str(resolved_root)):
+                    return resolved
+            except (ValueError, OSError):
+                continue
+    except (OSError, RuntimeError, ValueError):
+        return None
+    return None
+
+
+def safe_to_open_file(path: str, roots=None) -> bool:
+    """Allow passive document/media formats only inside approved user folders."""
+    return (
+        Path(path).suffix.lower() in SAFE_OPEN_EXTENSIONS
+        and safe_user_content_path(path, roots=roots, must_exist=True) is not None
+        and Path(path).is_file()
+    )
 
 
 def require_local_console(ctx) -> None:
-    """Reject real LiveKit worker jobs; only the local CLI console is allowed."""
     is_fake_job = getattr(ctx, "is_fake_job", None)
     if not callable(is_fake_job) or not is_fake_job():
         raise RuntimeError(
