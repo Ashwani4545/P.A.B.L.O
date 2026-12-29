@@ -1,6 +1,8 @@
 import os
 import tempfile
 import unittest
+from pathlib import Path
+
 from pablo_app_launcher import APP_MAPPINGS, resolve_app_command
 
 
@@ -8,29 +10,44 @@ class AppLauncherTests(unittest.TestCase):
     def test_unknown_application_is_not_resolved(self):
         self.assertIsNone(resolve_app_command("powershell"))
 
-    def test_approved_application_resolves_from_path(self):
-        calls = []
+    def test_shell_command_prompt_is_not_allowlisted(self):
+        self.assertNotIn("command prompt", APP_MAPPINGS)
+        self.assertIsNone(resolve_app_command("command prompt"))
 
-        def fake_which(candidate):
-            calls.append(candidate)
-            return r"C:\\Apps\\chrome.exe" if candidate == "chrome.exe" else None
+    def test_path_resolution_requires_matching_executable_name(self):
+        with tempfile.TemporaryDirectory() as folder:
+            executable = Path(folder) / "chrome.exe"
+            executable.write_text("placeholder")
+            result = resolve_app_command(
+                "chrome",
+                which=lambda candidate: str(executable) if candidate == "chrome.exe" else None,
+                environ={},
+            )
+            if os.name == "nt":
+                self.assertIsNone(result)  # Arbitrary PATH directories are not trusted.
+            else:
+                self.assertIsNone(result)  # Non-executable placeholder is rejected.
 
-        self.assertEqual(resolve_app_command("Chrome", which=fake_which), r"C:\\Apps\\chrome.exe")
-        self.assertEqual(calls[0], "chrome.exe")
+    def test_path_resolution_rejects_name_mismatch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            wrong = Path(folder) / "evil.exe"
+            wrong.write_text("placeholder")
+            self.assertIsNone(resolve_app_command(
+                "chrome", which=lambda _candidate: str(wrong), environ={}
+            ))
 
     def test_standard_user_install_path_is_expanded(self):
         with tempfile.TemporaryDirectory() as local_app_data:
-            app_dir = os.path.join(local_app_data, "Postman")
-            os.makedirs(app_dir)
-            executable = os.path.join(app_dir, "Postman.exe")
-            with open(executable, "w", encoding="utf-8") as handle:
-                handle.write("test")
+            app_dir = Path(local_app_data) / "Postman"
+            app_dir.mkdir()
+            executable = app_dir / "Postman.exe"
+            executable.write_text("placeholder")
             result = resolve_app_command(
                 "postman",
                 which=lambda _candidate: None,
                 environ={"LOCALAPPDATA": local_app_data},
             )
-            self.assertEqual(result, executable)
+            self.assertEqual(result, str(executable.resolve()))
 
     def test_application_names_are_allowlisted(self):
         self.assertIn("notepad", APP_MAPPINGS)
