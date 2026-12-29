@@ -196,11 +196,15 @@ async def close(window_title: str) -> str:
         return desktop_control_block_message()
     if not win32gui:
         return "Window closing is supported only on Windows."
+    requested_title = window_title.strip()
+    if not requested_title or len(requested_title) > 120:
+        return "Please provide an exact window title (maximum 120 characters)."
     closed = False
 
     def enum_handler(hwnd, _):
         nonlocal closed
-        if win32gui.IsWindowVisible(hwnd) and window_title.lower() in win32gui.GetWindowText(hwnd).lower():
+        actual_title = win32gui.GetWindowText(hwnd).strip()
+        if win32gui.IsWindowVisible(hwnd) and actual_title.casefold() == requested_title.casefold():
             win32gui.PostMessage(hwnd, win32con.WM_CLOSE, 0, 0)
             closed = True
 
