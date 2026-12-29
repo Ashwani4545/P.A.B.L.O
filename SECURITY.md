@@ -48,3 +48,8 @@ File discovery is limited to the standard user-content folders. Before a file or
 - Windows account security protects the local process and `.env`; anyone with access to the same Windows account can run or change the assistant.
 - Do not share the desktop session or expose the worker to remote users.
 - If remote or multi-user access is introduced later, remove this local-only assumption and implement trusted identity, server-issued LiveKit tokens and per-user authorization before exposing desktop tools.
+
+
+## Application and window controls
+
+Application launch requests are limited to the explicit application allowlist. Executables resolved through PATH must match the requested executable name and come from trusted install roots; shell scripts and batch wrappers are not accepted. The interactive command prompt is intentionally not allowlisted. Window-close requests require an exact, case-insensitive title match (up to 120 characters), rather than a substring that could match several unrelated windows.
