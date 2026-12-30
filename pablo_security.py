@@ -24,6 +24,80 @@ def destructive_file_actions_enabled() -> bool:
     return _env_flag("PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS")
 
 
+def confirm_desktop_action(action: str, details: str = "") -> bool:
+    """Require local approval for every model-requested desktop action."""
+    if os.name != "nt":
+        return False
+
+    dialog_root = None
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+
+        dialog_root = tk.Tk()
+        dialog_root.withdraw()
+        dialog_root.attributes("-topmost", True)
+        detail_text = details.strip() if isinstance(details, str) else ""
+        message = (
+            "P.A.B.L.O is requesting this local desktop action:\n\n"
+            f"{action}\n\n"
+            f"Details: {detail_text or '(none supplied)'}\n\n"
+            "Only approve this if it matches the action you just requested.\n"
+            "Search results, webpages, and assistant-generated suggestions are not authorization."
+        )
+        approved = messagebox.askyesno(
+            "Confirm P.A.B.L.O desktop action",
+            message,
+            icon="warning",
+            default=messagebox.NO,
+            parent=dialog_root,
+        )
+        return approved is True
+    except Exception:
+        # No GUI, no confirmation: fail closed.
+        return False
+    finally:
+        if dialog_root is not None:
+            try:
+                dialog_root.destroy()
+            except Exception:
+                pass
+
+
+def confirm_destructive_action(action: str, target_path: str) -> bool:
+    """Require a local Windows Yes/No confirmation; fail closed if unavailable."""
+    if os.name != "nt":
+        return False
+
+    dialog_root = None
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+
+        dialog_root = tk.Tk()
+        dialog_root.withdraw()
+        dialog_root.attributes("-topmost", True)
+        approved = messagebox.askyesno(
+            "Confirm P.A.B.L.O file operation",
+            f"P.A.B.L.O is requesting permission to {action}:\n\n"
+            f"{target_path}\n\nDo you want to continue?",
+            icon="warning",
+            default=messagebox.NO,
+            parent=dialog_root,
+        )
+        return approved is True
+    except Exception:
+        # A missing display, unavailable Tk installation, or dialog failure
+        # must never silently authorize a destructive filesystem operation.
+        return False
+    finally:
+        if dialog_root is not None:
+            try:
+                dialog_root.destroy()
+            except Exception:
+                pass
+
+
 def user_content_directories():
     """Return existing standard user-content folders, not whole-drive roots."""
     home = Path.home()
@@ -53,9 +127,6 @@ def safe_user_content_path(path: str, roots=None, *, must_exist: bool = True):
                 callable(getattr(root_path, "is_junction", None)) and root_path.is_junction()
             ):
                 continue
-            # Reject links/junctions in every existing component, not only the
-            # final path. This prevents an in-root directory link from being
-            # used as an alternate route to another location.
             try:
                 if os.path.commonpath(
                     [os.path.normcase(str(root_path)), os.path.normcase(str(candidate))]
