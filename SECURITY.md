@@ -34,7 +34,7 @@ Desktop automation is disabled by default:
 - `PABLO_CONTROL_TIMEOUT_SECONDS=15`
 - `PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=false`
 
-Set `PABLO_ENABLE_DESKTOP_CONTROL=true` only when you intend to allow local keyboard/mouse/window/file actions. The keyboard/mouse controller serializes tool calls, uses a short activation window, and deactivates in a `finally` block. The maximum configured activation window is 60 seconds.
+Set `PABLO_ENABLE_DESKTOP_CONTROL=true` only when you intend to allow local keyboard/mouse/window/file actions. The keyboard/mouse controller serializes tool calls, uses a short activation window, and deactivates in a `finally` block. The maximum configured activation window is 60 seconds. Hotkeys are restricted to an explicit allowlist of common non-destructive shortcuts (copy, paste, select-all, save, undo/redo, task switching and basic Windows navigation). Lock-screen, forced-close, task-manager and Run-dialog combinations are rejected. Cursor movement is clamped to the primary screen, and movement/scroll amounts and key parameters are type- and range-checked.
 
 Rename and delete operations require the separate `PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=true` setting. Keep this disabled unless you explicitly need those operations.
 
