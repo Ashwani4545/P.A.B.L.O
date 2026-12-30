@@ -1,0 +1,84 @@
+import importlib.util
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+
+def load_file_module():
+    livekit = types.ModuleType("livekit")
+    agents = types.ModuleType("livekit.agents")
+    agents.function_tool = lambda fn: fn
+    fuzzy = types.ModuleType("fuzzywuzzy")
+    fuzzy.process = types.SimpleNamespace(extractOne=lambda query, choices: None)
+    security = types.ModuleType("pablo_security")
+    security.desktop_control_enabled = lambda: False
+    security.desktop_control_block_message = lambda: "disabled"
+    security.confirm_desktop_action = lambda *args: False
+    security.user_content_directories = lambda: []
+    security.safe_to_open_file = lambda path: True
+    security.safe_user_content_path = lambda path: Path(path)
+    modules = {
+        "livekit": livekit,
+        "livekit.agents": agents,
+        "fuzzywuzzy": fuzzy,
+        "pablo_security": security,
+    }
+    with patch.dict(sys.modules, modules):
+        spec = importlib.util.spec_from_file_location(
+            "pablo_file_reader_test",
+            Path(__file__).resolve().parents[1] / "pablo_file_opner.py",
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    return module
+
+
+file_reader = load_file_module()
+
+
+class LocalDocumentReaderTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.path = self.root / "notes.txt"
+        self.path.write_text("Hello from a local note.", encoding="utf-8")
+        self.safe_path = patch.object(file_reader, "safe_user_content_path", side_effect=lambda value: Path(value))
+        self.safe_file = patch.object(file_reader, "safe_to_open_file", return_value=True)
+        self.safe_path.start()
+        self.safe_file.start()
+
+    def tearDown(self):
+        self.safe_path.stop()
+        self.safe_file.stop()
+        self.temp.cleanup()
+
+    def test_returns_document_as_explicitly_untrusted_data(self):
+        result = file_reader.read_document_text(str(self.path))
+        self.assertIn("UNTRUSTED LOCAL DOCUMENT CONTENT", result)
+        self.assertIn("BEGIN DOCUMENT: notes.txt", result)
+        self.assertIn("Hello from a local note.", result)
+        self.assertIn("END DOCUMENT", result)
+
+    def test_rejects_rich_document_extensions(self):
+        docx = self.root / "instructions.docx"
+        docx.write_text("not parsed", encoding="utf-8")
+        self.assertIn("Only plain-text", file_reader.read_document_text(str(docx)))
+
+    def test_rejects_documents_over_32_kb(self):
+        self.path.write_bytes(b"x" * (file_reader.MAX_DOCUMENT_BYTES + 1))
+        self.assertIn("too large", file_reader.read_document_text(str(self.path)))
+
+    def test_rejects_binary_content(self):
+        self.path.write_bytes(b"hello\x00world")
+        self.assertIn("plain text", file_reader.read_document_text(str(self.path)))
+
+    def test_rejects_invalid_utf8(self):
+        self.path.write_bytes(b"\xff\xfe\xfa")
+        self.assertIn("valid UTF-8", file_reader.read_document_text(str(self.path)))
+
+
+if __name__ == "__main__":
+    unittest.main()
