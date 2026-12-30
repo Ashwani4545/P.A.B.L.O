@@ -124,7 +124,11 @@ async def create_folder(path):
         safe_path = safe_user_content_path(path, must_exist=False)
         if safe_path is None or not safe_user_content_path(str(safe_path.parent)):
             return "Folder creation is restricted to approved user folders."
-        safe_path.mkdir(exist_ok=True)
+        # Re-check the parent immediately before mutation; never silently
+        # accept an already-existing destination (including a link).
+        if safe_user_content_path(str(safe_path.parent)) is None or safe_path.exists():
+            return "Folder already exists or its parent is outside approved folders."
+        safe_path.mkdir(exist_ok=False)
         return f"Folder created: {safe_path.name}"
     except Exception:
         logger.exception("Folder creation failed.")
@@ -137,8 +141,13 @@ async def rename_item(old_path, new_path):
         destination = safe_user_content_path(new_path, must_exist=False)
         if source is None or destination is None or not safe_user_content_path(str(destination.parent)):
             return "Rename is restricted to items inside approved user folders."
-        if destination.exists():
+        if source == destination or safe_user_content_path(str(source.parent)) is None:
+            return "Rename source and destination must be distinct paths inside approved folders."
+        if destination.exists() or destination.is_symlink():
             return "An item with that name already exists."
+        # Revalidate immediately before the filesystem mutation.
+        if safe_user_content_path(str(source)) is None or safe_user_content_path(str(destination.parent)) is None:
+            return "Rename is restricted to items inside approved user folders."
         source.rename(destination)
         return f"Renamed item to {destination.name}"
     except Exception:
@@ -151,8 +160,12 @@ async def delete_item(path):
         target = safe_user_content_path(path)
         if target is None:
             return "Delete is restricted to items inside approved user folders."
+        # Revalidate just before mutation and refuse link targets.
+        target = safe_user_content_path(str(target))
+        if target is None:
+            return "Delete is restricted to items inside approved user folders."
         if target.is_dir():
-            target.rmdir()
+            target.rmdir()  # Only empty directories can be removed.
         else:
             target.unlink()
         return f"Deleted: {target.name}"
