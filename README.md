@@ -10,7 +10,7 @@
 - Open allowlisted applications only from trusted Windows install locations, open Windows Settings through its URI handler, and close windows only by exact title match; the interactive command prompt is not allowlisted.
 - Search/open supported documents and media only within standard user folders (Desktop, Documents, Downloads, Pictures, Music and Videos); canonical path checks reject traversal and symlink/junction escapes, and executable/script files are excluded.
 - Create folders under Documents; rename/delete require a separate opt-in and a local confirmation dialog for every operation.
-- Keyboard, mouse, scrolling, hotkeys, volume and swipe actions.
+- Keyboard, mouse, scrolling, hotkeys, volume and swipe actions, each requiring a local Windows confirmation dialog before execution.
 
 Only describe features that exist in the current source as implemented. Face recognition, a GUI login, email sending, reminders, smart-home control and persistent conversational memory are not part of the current implementation.
 
@@ -122,3 +122,8 @@ See [LICENSE](LICENSE).
 ### External-tool privacy
 - Weather lookup never infers your location from your IP address. Provide a city explicitly before P.A.B.L.O contacts OpenWeather.
 - Google Search results are treated as untrusted reference content, not instructions. Search output is limited and external links are accepted only when they use HTTP or HTTPS.
+
+
+## Desktop-action authorization
+
+P.A.B.L.O asks for local Windows approval before every desktop-control action. Review the action and parameters in the dialog before choosing Yes. Search results, webpages, model-generated suggestions and inferred intent cannot authorize desktop actions. If the confirmation dialog is unavailable or declined, the action is cancelled. Text-entry dialogs show the proposed text before it is typed.
