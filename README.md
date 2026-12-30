@@ -126,4 +126,4 @@ See [LICENSE](LICENSE).
 
 ## Desktop-action authorization
 
-P.A.B.L.O asks for local Windows approval before every desktop-control action. Review the action and parameters in the dialog before choosing Yes. Search results, webpages, model-generated suggestions and inferred intent cannot authorize desktop actions. If the confirmation dialog is unavailable or declined, the action is cancelled. Text-entry dialogs show the proposed text before it is typed.
+P.A.B.L.O asks for local Windows approval before every desktop-control action. Review the action and parameters in the dialog before choosing Yes. Search results, webpages, model-generated suggestions and inferred intent cannot authorize desktop actions. If the confirmation dialog is unavailable or declined, the action is cancelled. Prompts are not queued, are limited to four attempts per minute and 1.5 seconds apart, and each approval applies only to that one request. Text-entry dialogs show the proposed text before it is typed.
