@@ -30,15 +30,15 @@ MAX_DOCUMENT_BYTES = 32 * 1024
 # Redact common credential formats before document text enters model context.
 _SECRET_PATTERNS = (
     re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----.*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----", re.IGNORECASE | re.DOTALL),
-    re.compile(r"(?i)\\bBearer\\s+[A-Za-z0-9._~+/=-]+"),
-    re.compile(r"\\bAKIA[0-9A-Z]{16}\\b"),
-    re.compile(r"\\bAIza[0-9A-Za-z_-]{30,}\\b"),
-    re.compile(r"\\bgh[pousr]_[A-Za-z0-9]{20,}\\b"),
-    re.compile(r"\\bxox[baprs]-[A-Za-z0-9-]{10,}\\b"),
-    re.compile(r"\\bsk_live_[A-Za-z0-9]{12,}\\b"),
+    re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),
+    re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"),
+    re.compile(r"\bsk_live_[A-Za-z0-9]{12,}\b"),
     re.compile(
-        r"(?i)\\b((?:api[_-]?key|access[_-]?key|client[_-]?secret|"
-        r"password|passwd|secret|token|auth[_-]?token)\\s*[:=]\\s*)([^\\s,;]+)"
+        r"(?i)\b((?:api[_-]?key|access[_-]?key|client[_-]?secret|"
+        r"password|passwd|secret|token|auth[_-]?token)\s*[:=]\s*)([^\s,;]+)"
     ),
 )
 
