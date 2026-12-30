@@ -87,7 +87,7 @@ PABLO_CONTROL_TIMEOUT_SECONDS=15
 PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=false
 ```
 
-Change `PABLO_ENABLE_DESKTOP_CONTROL=true` only when you want to allow P.A.B.L.O to control the desktop. Each keyboard/mouse tool call gets its own temporary activation window; `PABLO_CONTROL_TIMEOUT_SECONDS` is bounded to a maximum of 60 seconds (15 seconds by default). Tool calls are serialized, and activation is cleared after each call, including failures. Keep destructive file actions disabled unless you deliberately need rename/delete functionality. Restart P.A.B.L.O after changing environment settings.
+Change `PABLO_ENABLE_DESKTOP_CONTROL=true` only when you want to allow P.A.B.L.O to control the desktop. Each keyboard/mouse tool call gets its own temporary activation window; `PABLO_CONTROL_TIMEOUT_SECONDS` is bounded to a maximum of 60 seconds (15 seconds by default). Tool calls are serialized, and activation is cleared after each call, including failures. Keyboard shortcuts are restricted to a small allowlist of common non-destructive combinations; lock-screen, forced-close, task-manager and Run-dialog shortcuts are blocked. Cursor movement is bounded and clamped to the primary screen, and numeric inputs are validated rather than silently coerced. Keep destructive file actions disabled unless you deliberately need rename/delete functionality. Restart P.A.B.L.O after changing environment settings.
 
 ## Project files
 
