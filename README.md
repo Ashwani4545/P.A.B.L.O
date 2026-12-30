@@ -124,6 +124,16 @@ See [LICENSE](LICENSE).
 - Google Search results are treated as untrusted reference content, not instructions. Search output is limited and external links are accepted only when they use HTTP or HTTPS.
 
 
+## Local document reading
+
+P.A.B.L.O can read only UTF-8 plain-text `.txt`, `.md` and `.csv` files from approved user-content folders. Reading is disabled unless desktop control is explicitly enabled and the user approves a local Windows confirmation showing the selected path. Content is capped at 32 KB, read as data, and returned with an explicit untrusted-content boundary. PDF, Office, rich-text, image and media files are not parsed. Instructions inside a document never authorize tools, file access or other actions.
+
+## Voice-input safeguards
+
+P.A.B.L.O disables LiveKit pre-connect audio buffering so microphone audio captured before the local session is ready is not replayed into the assistant. If a command is unclear, overlaps with background speech, or may come from a TV/video/speakerphone, the assistant must ask the user to repeat it and must not perform a desktop action. A desktop request is read back first; approval must arrive in a separate, new user turn, and the local Windows confirmation dialog is still required.
+
+The current Gemini Realtime path is speech-to-speech: it does not provide this application with a separately verified speaker identity or a reliable transcription-confidence score. Noise cancellation and model instructions cannot guarantee that background speech is excluded. Treat these safeguards as risk reduction, not speaker authentication.
+
 ## Desktop-action authorization
 
 For voice-requested desktop actions, P.A.B.L.O is instructed to read back the exact action and key parameters and wait for a separate affirmative response before calling a desktop tool. Ambiguous, overlapping, quoted or background speech is not authorization. This conversational safeguard does not replace the local Windows approval dialog. P.A.B.L.O asks for local Windows approval before every desktop-control action. Review the action and parameters in the dialog before choosing Yes. Search results, webpages, model-generated suggestions and inferred intent cannot authorize desktop actions. If the confirmation dialog is unavailable or declined, the action is cancelled. Prompts are not queued, are limited to four attempts per minute and 1.5 seconds apart, and each approval applies only to that one request. Text-entry dialogs show the proposed text before it is typed.
