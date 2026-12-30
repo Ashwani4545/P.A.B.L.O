@@ -106,6 +106,32 @@ class KeyboardMouseSafetyTests(unittest.TestCase):
             self.assertFalse(self.controller.is_active())
         self.assertFalse(self.controller.active)
 
+    def test_dangerous_hotkeys_are_rejected(self):
+        self.controller.active = True
+        for keys in ([ "alt", "f4" ], [ "ctrl", "alt", "delete" ], [ "win", "r" ], [ "ctrl", "shift", "esc" ]):
+            result = asyncio.run(self.controller.press_hotkey(keys))
+            self.assertIn("not allowlisted", result)
+        self.controller.keyboard.press.assert_not_called()
+
+    def test_common_hotkey_is_allowed_and_released(self):
+        self.controller.active = True
+        result = asyncio.run(self.controller.press_hotkey(["ctrl", "c"]))
+        self.assertIn("pressed", result)
+        self.assertEqual(self.controller.keyboard.press.call_count, 2)
+        self.assertEqual(self.controller.keyboard.release.call_count, 2)
+
+    def test_invalid_numeric_input_is_rejected_without_coercion(self):
+        self.controller.active = True
+        result = asyncio.run(self.controller.scroll_cursor("up", "999"))
+        self.assertIn("integer", result)
+        result = asyncio.run(self.controller.move_cursor("left", True))
+        self.assertIn("integer", result)
+
+    def test_non_string_key_is_rejected(self):
+        self.controller.active = True
+        result = asyncio.run(self.controller.press_key(None))
+        self.assertIn("short string", result)
+
     def test_wrapper_deactivates_after_action_exception(self):
         async def fail():
             raise RuntimeError("simulated tool failure")
