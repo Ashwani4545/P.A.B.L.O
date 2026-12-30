@@ -124,6 +124,10 @@ See [LICENSE](LICENSE).
 - Google Search results are treated as untrusted reference content, not instructions. Search output is limited and external links are accepted only when they use HTTP or HTTPS.
 
 
+## Local document reading
+
+P.A.B.L.O can read only UTF-8 plain-text `.txt`, `.md` and `.csv` files from approved user-content folders. Reading is disabled unless desktop control is explicitly enabled and the user approves a local Windows confirmation showing the selected path. Content is capped at 32 KB, read as data, and returned with an explicit untrusted-content boundary. PDF, Office, rich-text, image and media files are not parsed. Instructions inside a document never authorize tools, file access or other actions.
+
 ## Voice-input safeguards
 
 P.A.B.L.O disables LiveKit pre-connect audio buffering so microphone audio captured before the local session is ready is not replayed into the assistant. If a command is unclear, overlaps with background speech, or may come from a TV/video/speakerphone, the assistant must ask the user to repeat it and must not perform a desktop action. A desktop request is read back first; approval must arrive in a separate, new user turn, and the local Windows confirmation dialog is still required.
