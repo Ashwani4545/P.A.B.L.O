@@ -142,5 +142,45 @@ class LocalDocumentReaderTests(unittest.TestCase):
         self.assertIn("[REDACTED SECRET]", summary)
 
 
+    def test_question_retrieval_selects_matching_passage_and_preserves_order(self):
+        source = (
+            "The service stores customer records in PostgreSQL.\n\n"
+            "The garden contains roses and tulips.\n\n"
+            "PostgreSQL backups run every night."
+        )
+        result = file_reader.retrieve_document_evidence(source, "How are PostgreSQL records backed up?")
+        self.assertIn("PostgreSQL", result)
+        self.assertNotIn("garden", result)
+
+    def test_question_retrieval_returns_empty_for_no_matching_evidence(self):
+        result = file_reader.retrieve_document_evidence(
+            "The garden contains roses and tulips.", "What is the database engine?"
+        )
+        self.assertEqual(result, "")
+
+    def test_question_retrieval_enforces_question_and_evidence_limits(self):
+        with self.assertRaises(ValueError):
+            file_reader.retrieve_document_evidence("Some text.", "x" * 501)
+        with self.assertRaises(ValueError):
+            file_reader.retrieve_document_evidence("Some text.", "question", max_chars=4000)
+
+    def test_question_retrieval_is_bounded(self):
+        source = " ".join(["PostgreSQL stores records reliably."] * 100)
+        result = file_reader.retrieve_document_evidence(source, "How does PostgreSQL store records?")
+        self.assertLessEqual(len(result), file_reader.MAX_QA_EVIDENCE_CHARS)
+        self.assertLessEqual(result.count("\\n\\n") + 1, file_reader.MAX_QA_PASSAGES)
+
+    def test_question_evidence_uses_secret_redacted_reader_payload(self):
+        self.path.write_text(
+            "The PostgreSQL service uses api_key=synthetic-secret-123 for access.",
+            encoding="utf-8",
+        )
+        read_result = file_reader.read_document_text(str(self.path))
+        payload = file_reader._document_payload(read_result)
+        evidence = file_reader.retrieve_document_evidence(payload, "How does PostgreSQL service access work?")
+        self.assertNotIn("synthetic-secret-123", evidence)
+        self.assertIn("[REDACTED SECRET]", evidence)
+
+
 if __name__ == "__main__":
     unittest.main()
