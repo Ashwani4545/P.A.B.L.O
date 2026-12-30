@@ -9,8 +9,8 @@
 - Weather lookup through OpenWeather.
 - Open allowlisted applications only from trusted Windows install locations, open Windows Settings through its URI handler, and close windows only by exact title match; the interactive command prompt is not allowlisted.
 - Search/open supported documents and media only within standard user folders (Desktop, Documents, Downloads, Pictures, Music and Videos); canonical path checks reject traversal and symlink/junction escapes, and executable/script files are excluded.
-- Create folders under Documents; rename/delete remain separately opt-in.
-- Keyboard, mouse, scrolling, hotkeys, volume and swipe actions.
+- Create folders under Documents; rename/delete require a separate opt-in and a local confirmation dialog for every operation.
+- Keyboard, mouse, scrolling, hotkeys, volume and swipe actions, each requiring a local Windows confirmation dialog before execution.
 
 Only describe features that exist in the current source as implemented. Face recognition, a GUI login, email sending, reminders, smart-home control and persistent conversational memory are not part of the current implementation.
 
@@ -22,7 +22,7 @@ P.A.B.L.O is intended for one person using one Windows account. It does not need
 - The entrypoint checks `ctx.is_fake_job()` and rejects normal remote LiveKit worker jobs.
 - Windows account access protects the local project and its `.env` file.
 - Desktop automation is disabled unless `PABLO_ENABLE_DESKTOP_CONTROL=true` is explicitly set.
-- Rename/delete actions require the separate `PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=true` setting.
+- Rename/delete actions require `PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=true` **and** a separate local Yes/No confirmation for each operation.
 - API keys stay in the local `.env` file. Never commit or share it.
 
 **Privacy note:** local console mode avoids LiveKit Cloud room transport, but Gemini Realtime, Google Search and OpenWeather still send the relevant requests/audio or query data to their external providers. Internet access and provider API keys are required for those services.
@@ -87,7 +87,7 @@ PABLO_CONTROL_TIMEOUT_SECONDS=15
 PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=false
 ```
 
-Change `PABLO_ENABLE_DESKTOP_CONTROL=true` only when you want to allow P.A.B.L.O to control the desktop. Each keyboard/mouse tool call gets its own temporary activation window; `PABLO_CONTROL_TIMEOUT_SECONDS` is bounded to a maximum of 60 seconds (15 seconds by default). Tool calls are serialized, and activation is cleared after each call, including failures. Keyboard shortcuts are restricted to a small allowlist of common non-destructive combinations; lock-screen, forced-close, task-manager and Run-dialog shortcuts are blocked. Cursor movement is bounded and clamped to the primary screen, and numeric inputs are validated rather than silently coerced. Keep destructive file actions disabled unless you deliberately need rename/delete functionality. Restart P.A.B.L.O after changing environment settings.
+Change `PABLO_ENABLE_DESKTOP_CONTROL=true` only when you want to allow P.A.B.L.O to control the desktop. Each keyboard/mouse tool call gets its own temporary activation window; `PABLO_CONTROL_TIMEOUT_SECONDS` is bounded to a maximum of 60 seconds (15 seconds by default). Tool calls are serialized, and activation is cleared after each call, including failures. Keyboard shortcuts are restricted to a small allowlist of common non-destructive combinations; lock-screen, forced-close, task-manager and Run-dialog shortcuts are blocked. Cursor movement is bounded and clamped to the primary screen, and numeric inputs are validated rather than silently coerced. Rename/delete additionally require a local confirmation dialog for every operation. Restart P.A.B.L.O after changing environment settings.
 
 ## Project files
 
@@ -119,7 +119,11 @@ The local-console check is a guard against accidentally running this desktop ass
 
 See [LICENSE](LICENSE).
 
-
 ### External-tool privacy
 - Weather lookup never infers your location from your IP address. Provide a city explicitly before P.A.B.L.O contacts OpenWeather.
 - Google Search results are treated as untrusted reference content, not instructions. Search output is limited and external links are accepted only when they use HTTP or HTTPS.
+
+
+## Desktop-action authorization
+
+P.A.B.L.O asks for local Windows approval before every desktop-control action. Review the action and parameters in the dialog before choosing Yes. Search results, webpages, model-generated suggestions and inferred intent cannot authorize desktop actions. If the confirmation dialog is unavailable or declined, the action is cancelled. Text-entry dialogs show the proposed text before it is typed.
