@@ -80,5 +80,36 @@ class LocalDocumentReaderTests(unittest.TestCase):
         self.assertIn("valid UTF-8", file_reader.read_document_text(str(self.path)))
 
 
+    def test_redacts_common_secret_formats_before_returning_document(self):
+        self.path.write_text(
+            "api_key=example-secret-value-123\\n"
+            "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456\\n"
+            "AWS=AKIA1234567890ABCDEF\\n"
+            "GitHub=ghp_abcdefghijklmnopqrstuvwxyz123456\\n"
+            "Google=AIza123456789012345678901234567890123\\n"
+            "Stripe=sk_live_abcdefghijklmnop\\n",
+            encoding="utf-8",
+        )
+        result = file_reader.read_document_text(str(self.path))
+        self.assertNotIn("example-secret-value-123", result)
+        self.assertNotIn("abcdefghijklmnopqrstuvwxyz123456", result)
+        self.assertNotIn("AKIA1234567890ABCDEF", result)
+        self.assertNotIn("ghp_abcdefghijklmnopqrstuvwxyz123456", result)
+        self.assertNotIn("AIza123456789012345678901234567890123", result)
+        self.assertNotIn("sk_live_abcdefghijklmnop", result)
+        self.assertGreaterEqual(result.count("[REDACTED SECRET]"), 6)
+
+    def test_redacts_private_key_blocks(self):
+        private_key = (
+            "-----BEGIN PRIVATE KEY-----\\n"
+            "synthetic-private-key-material\\n"
+            "-----END PRIVATE KEY-----"
+        )
+        self.path.write_text(private_key, encoding="utf-8")
+        result = file_reader.read_document_text(str(self.path))
+        self.assertNotIn("synthetic-private-key-material", result)
+        self.assertIn("[REDACTED SECRET]", result)
+
+
 if __name__ == "__main__":
     unittest.main()
