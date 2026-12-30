@@ -1,8 +1,6 @@
 import sys
-import threading
 import types
 import unittest
-from collections import deque
 from unittest.mock import Mock, patch
 
 import pablo_security
