@@ -111,5 +111,36 @@ class LocalDocumentReaderTests(unittest.TestCase):
         self.assertIn("[REDACTED SECRET]", result)
 
 
+    def test_extractive_summary_is_bounded_and_keeps_source_order(self):
+        text = (
+            "The project uses Python and PostgreSQL for data storage. "
+            "The project uses Python for data processing. "
+            "A separate unrelated note discusses gardening and flowers."
+        )
+        summary = file_reader.summarize_document_text(text, max_chars=150)
+        self.assertLessEqual(len(summary), 150)
+        self.assertIn("Python", summary)
+        self.assertLess(summary.find("data storage"), summary.find("data processing"))
+
+    def test_extractive_summary_handles_empty_content(self):
+        self.assertIn("no readable text", file_reader.summarize_document_text("  \n "))
+
+    def test_extractive_summary_rejects_invalid_output_limit(self):
+        with self.assertRaises(ValueError):
+            file_reader.summarize_document_text("some content", max_chars=50)
+
+    def test_summary_uses_redacted_document_payload(self):
+        self.path.write_text(
+            "Project overview. api_key=synthetic-secret-value-123. "
+            "The service stores records in PostgreSQL.",
+            encoding="utf-8",
+        )
+        read_result = file_reader.read_document_text(str(self.path))
+        payload = file_reader._document_payload(read_result)
+        summary = file_reader.summarize_document_text(payload)
+        self.assertNotIn("synthetic-secret-value-123", summary)
+        self.assertIn("[REDACTED SECRET]", summary)
+
+
 if __name__ == "__main__":
     unittest.main()
