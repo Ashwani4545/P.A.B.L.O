@@ -36,7 +36,7 @@ Desktop automation is disabled by default:
 
 Set `PABLO_ENABLE_DESKTOP_CONTROL=true` only when you intend to allow local keyboard/mouse/window/file actions. The keyboard/mouse controller serializes tool calls, uses a short activation window, and deactivates in a `finally` block. The maximum configured activation window is 60 seconds. Hotkeys are restricted to an explicit allowlist of common non-destructive shortcuts (copy, paste, select-all, save, undo/redo, task switching and basic Windows navigation). Lock-screen, forced-close, task-manager and Run-dialog combinations are rejected. Cursor movement is clamped to the primary screen, and movement/scroll amounts and key parameters are type- and range-checked.
 
-Rename and delete operations require the separate `PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=true` setting. Keep this disabled unless you explicitly need those operations.
+Rename and delete operations require the separate `PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS=true` setting **and** a local Windows confirmation dialog for each operation. The dialog displays the exact item/path and defaults to No. Closing the dialog, declining it, or any dialog/display error cancels the operation. The setting alone never authorizes a rename or delete. Keep the setting disabled unless you explicitly need those operations.
 
 ## File access boundaries
 
@@ -48,7 +48,6 @@ File discovery is limited to the standard user-content folders. Before a file or
 - Windows account security protects the local process and `.env`; anyone with access to the same Windows account can run or change the assistant.
 - Do not share the desktop session or expose the worker to remote users.
 - If remote or multi-user access is introduced later, remove this local-only assumption and implement trusted identity, server-issued LiveKit tokens and per-user authorization before exposing desktop tools.
-
 
 ## Application and window controls
 
