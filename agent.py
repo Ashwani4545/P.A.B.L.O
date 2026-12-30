@@ -65,6 +65,8 @@ async def entrypoint(ctx: agents.JobContext):
         room_input_options=RoomInputOptions(
             noise_cancellation=noise_cancellation.BVC(),
             video_enabled=False,
+            # Do not replay microphone audio captured before the local session is ready.
+            pre_connect_audio=False,
         ),
     )
 
