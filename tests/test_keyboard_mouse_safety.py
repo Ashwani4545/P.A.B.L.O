@@ -4,7 +4,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 
 def load_controller_module():
@@ -105,6 +105,40 @@ class KeyboardMouseSafetyTests(unittest.TestCase):
         with patch.object(module, "desktop_control_enabled", return_value=False):
             self.assertFalse(self.controller.is_active())
         self.assertFalse(self.controller.active)
+
+    def test_dangerous_hotkeys_are_rejected(self):
+        self.controller.active = True
+        for keys in ([ "alt", "f4" ], [ "ctrl", "alt", "delete" ], [ "win", "r" ], [ "ctrl", "shift", "esc" ]):
+            result = asyncio.run(self.controller.press_hotkey(keys))
+            self.assertIn("not allowlisted", result)
+        self.controller.keyboard.press.assert_not_called()
+
+    def test_common_hotkey_is_allowed_and_released(self):
+        self.controller.active = True
+        result = asyncio.run(self.controller.press_hotkey(["ctrl", "c"]))
+        self.assertIn("pressed", result)
+        self.assertEqual(self.controller.keyboard.press.call_count, 2)
+        self.assertEqual(self.controller.keyboard.release.call_count, 2)
+
+    def test_invalid_numeric_input_is_rejected_without_coercion(self):
+        self.controller.active = True
+        result = asyncio.run(self.controller.scroll_cursor("up", "999"))
+        self.assertIn("integer", result)
+        result = asyncio.run(self.controller.move_cursor("left", True))
+        self.assertIn("integer", result)
+
+    def test_non_string_key_is_rejected(self):
+        self.controller.active = True
+        result = asyncio.run(self.controller.press_key(None))
+        self.assertIn("short string", result)
+
+    def test_desktop_tool_requires_confirmation_before_activation(self):
+        with patch.object(module, "desktop_control_enabled", return_value=True), \
+             patch.object(module, "confirm_desktop_action", return_value=False), \
+             patch.object(module, "with_temporary_activation", new_callable=AsyncMock) as run:
+            result = asyncio.run(module.move_cursor_tool("right", 25))
+        self.assertIn("cancelled", result.lower())
+        run.assert_not_awaited()
 
     def test_wrapper_deactivates_after_action_exception(self):
         async def fail():
