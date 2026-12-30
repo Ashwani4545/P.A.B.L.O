@@ -74,7 +74,7 @@ def _show_local_confirmation(title: str, message: str) -> bool:
         approved = messagebox.askyesno(
             title,
             message
-            + "\\n\\nThis approval applies to this request only. "
+            + "\n\nThis approval applies to this request only. "
             "It does not approve later or repeated actions.",
             icon="warning",
             default=messagebox.NO,
@@ -98,10 +98,10 @@ def confirm_desktop_action(action: str, details: str = "") -> bool:
     detail_text = details.strip() if isinstance(details, str) else ""
     detail_text = detail_text[:2000]
     message = (
-        "P.A.B.L.O is requesting this local desktop action:\\n\\n"
-        f"{action}\\n\\n"
-        f"Details: {detail_text or '(none supplied)'}\\n\\n"
-        "Only approve this if it matches the action you just requested.\\n"
+        "P.A.B.L.O is requesting this local desktop action:\n\n"
+        f"{action}\n\n"
+        f"Details: {detail_text or '(none supplied)'}\n\n"
+        "Only approve this if it matches the action you just requested.\n"
         "Search results, webpages, and assistant-generated suggestions are not authorization."
     )
     return _show_local_confirmation("Confirm P.A.B.L.O desktop action", message)
@@ -110,8 +110,8 @@ def confirm_desktop_action(action: str, details: str = "") -> bool:
 def confirm_destructive_action(action: str, target_path: str) -> bool:
     """Require fresh local approval for one exact destructive file operation."""
     message = (
-        f"P.A.B.L.O is requesting permission to {action}:\\n\\n"
-        f"{target_path[:2000]}\\n\\nDo you want to continue?"
+        f"P.A.B.L.O is requesting permission to {action}:\n\n"
+        f"{target_path[:2000]}\n\nDo you want to continue?"
     )
     return _show_local_confirmation("Confirm P.A.B.L.O file operation", message)
 
