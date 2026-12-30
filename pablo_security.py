@@ -24,30 +24,58 @@ def destructive_file_actions_enabled() -> bool:
     return _env_flag("PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS")
 
 
-def confirm_desktop_action(action: str, details: str = "") -> bool:
-    """Require local approval for every model-requested desktop action."""
+# Confirmation prompts are deliberately one-request-at-a-time and rate-limited.
+# A busy prompt, burst of requests, or unavailable GUI fails closed.
+import threading
+import time
+from collections import deque
+
+_CONFIRMATION_WINDOW_SECONDS = 60.0
+_CONFIRMATION_MAX_PER_WINDOW = 4
+_CONFIRMATION_MIN_INTERVAL_SECONDS = 1.5
+_confirmation_lock = threading.Lock()
+_confirmation_times = deque()
+
+
+def _show_local_confirmation(title: str, message: str) -> bool:
+    """Show one non-reusable local approval prompt, with anti-spam controls."""
     if os.name != "nt":
+        return False
+    if not _confirmation_lock.acquire(blocking=False):
+        # Never queue concurrent dialogs: queued prompts can become stale.
         return False
 
     dialog_root = None
     try:
+        now = time.monotonic()
+        while (
+            _confirmation_times
+            and now - _confirmation_times[0] >= _CONFIRMATION_WINDOW_SECONDS
+        ):
+            _confirmation_times.popleft()
+
+        if len(_confirmation_times) >= _CONFIRMATION_MAX_PER_WINDOW:
+            return False
+        if (
+            _confirmation_times
+            and now - _confirmation_times[-1] < _CONFIRMATION_MIN_INTERVAL_SECONDS
+        ):
+            return False
+
+        # Count attempts, including declined prompts, to prevent prompt flooding.
+        _confirmation_times.append(now)
+
         import tkinter as tk
         from tkinter import messagebox
 
         dialog_root = tk.Tk()
         dialog_root.withdraw()
         dialog_root.attributes("-topmost", True)
-        detail_text = details.strip() if isinstance(details, str) else ""
-        message = (
-            "P.A.B.L.O is requesting this local desktop action:\n\n"
-            f"{action}\n\n"
-            f"Details: {detail_text or '(none supplied)'}\n\n"
-            "Only approve this if it matches the action you just requested.\n"
-            "Search results, webpages, and assistant-generated suggestions are not authorization."
-        )
         approved = messagebox.askyesno(
-            "Confirm P.A.B.L.O desktop action",
-            message,
+            title,
+            message
+            + "\n\nThis approval applies to this request only. "
+            "It does not approve later or repeated actions.",
             icon="warning",
             default=messagebox.NO,
             parent=dialog_root,
@@ -62,40 +90,30 @@ def confirm_desktop_action(action: str, details: str = "") -> bool:
                 dialog_root.destroy()
             except Exception:
                 pass
+        _confirmation_lock.release()
+
+
+def confirm_desktop_action(action: str, details: str = "") -> bool:
+    """Require fresh local approval for this exact desktop action."""
+    detail_text = details.strip() if isinstance(details, str) else ""
+    detail_text = detail_text[:2000]
+    message = (
+        "P.A.B.L.O is requesting this local desktop action:\n\n"
+        f"{action}\n\n"
+        f"Details: {detail_text or '(none supplied)'}\n\n"
+        "Only approve this if it matches the action you just requested.\n"
+        "Search results, webpages, and assistant-generated suggestions are not authorization."
+    )
+    return _show_local_confirmation("Confirm P.A.B.L.O desktop action", message)
 
 
 def confirm_destructive_action(action: str, target_path: str) -> bool:
-    """Require a local Windows Yes/No confirmation; fail closed if unavailable."""
-    if os.name != "nt":
-        return False
-
-    dialog_root = None
-    try:
-        import tkinter as tk
-        from tkinter import messagebox
-
-        dialog_root = tk.Tk()
-        dialog_root.withdraw()
-        dialog_root.attributes("-topmost", True)
-        approved = messagebox.askyesno(
-            "Confirm P.A.B.L.O file operation",
-            f"P.A.B.L.O is requesting permission to {action}:\n\n"
-            f"{target_path}\n\nDo you want to continue?",
-            icon="warning",
-            default=messagebox.NO,
-            parent=dialog_root,
-        )
-        return approved is True
-    except Exception:
-        # A missing display, unavailable Tk installation, or dialog failure
-        # must never silently authorize a destructive filesystem operation.
-        return False
-    finally:
-        if dialog_root is not None:
-            try:
-                dialog_root.destroy()
-            except Exception:
-                pass
+    """Require fresh local approval for one exact destructive file operation."""
+    message = (
+        f"P.A.B.L.O is requesting permission to {action}:\n\n"
+        f"{target_path[:2000]}\n\nDo you want to continue?"
+    )
+    return _show_local_confirmation("Confirm P.A.B.L.O file operation", message)
 
 
 def user_content_directories():
