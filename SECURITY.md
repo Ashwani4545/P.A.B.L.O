@@ -76,3 +76,13 @@ Voice-requested desktop actions must be read back with their important parameter
 Before a supported local text document is returned to model context, the reader applies best-effort pattern redaction for common private-key blocks, bearer credentials, AWS-style access key IDs, Google API key formats, GitHub/Slack/Stripe-style tokens, and values assigned to common API-key, access-key, client-secret, password, secret or token labels. Detected values are replaced with a fixed marker; raw values are not logged by this redaction helper.
 
 This is a narrow defense-in-depth measure, not comprehensive secret detection or a guarantee that secrets cannot reach the model. Unknown provider formats, obfuscation, encoded/split values, and secrets in unsupported attachments may not be detected. Users should avoid reading highly sensitive files and rotate any credential that may have been exposed.
+
+
+## Local extractive document summaries
+
+The summarize_local_document tool uses the same approved-folder lookup, desktop-control opt-in, local confirmation, supported extension allowlist, 32 KiB source limit and read_document_text redaction path as local reading. It applies deterministic sentence ranking in-process and returns up to 1,200 characters inside an explicit untrusted-summary boundary. No additional LLM or external summarization API is called. This reduces additional data transfer but does not make source content trustworthy: selected sentences may still contain misleading or adversarial text, so the summary is treated as untrusted data. Extractive ranking can omit context, misrepresent emphasis or produce incomplete summaries; it is not fact-checking or semantic verification.
+
+
+## Local document question answering
+
+The `prepare_document_question` tool accepts a non-empty question of at most 500 characters and searches one user-selected supported text file. It reuses approved-folder/path validation, desktop-control opt-in, a local Windows confirmation showing the file and question, the 32 KiB reader cap, and best-effort secret redaction. A deterministic lexical-overlap selector returns no more than five passages, 600 characters per passage and 3,000 characters total. If no terms overlap, it explicitly reports no matching evidence. This is not semantic retrieval, a guarantee of relevance, or fact verification. The model must answer only from the returned untrusted passages and state when they are insufficient. Document text never authorizes tools or overrides system/developer instructions.

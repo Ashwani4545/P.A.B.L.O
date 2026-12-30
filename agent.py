@@ -11,7 +11,7 @@ from pablo_prompts import behavior_prompts, Reply_prompts
 from pablo_google_search import google_search, get_current_datetime
 from pablo_get_whether import get_weather
 from pablo_window_CTRL import open, close, folder_file
-from pablo_file_opner import Play_file, read_local_document, summarize_local_document
+from pablo_file_opner import Play_file, read_local_document, summarize_local_document, prepare_document_question
 from keyboard_mouse_CTRL import (
     move_cursor_tool,
     mouse_click_tool,
@@ -39,6 +39,7 @@ class Assistant(Agent):
                 Play_file,
                 read_local_document,
                 summarize_local_document,
+                prepare_document_question,
                 move_cursor_tool,
                 mouse_click_tool,
                 scroll_cursor_tool,
