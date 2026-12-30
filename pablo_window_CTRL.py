@@ -9,6 +9,7 @@ from pablo_app_launcher import APP_MAPPINGS, resolve_app_command
 from pablo_security import (
     desktop_control_enabled, desktop_control_block_message,
     destructive_file_actions_enabled, destructive_action_block_message,
+    confirm_desktop_action, confirm_destructive_action,
     user_content_directories, safe_to_open_file, safe_user_content_path,
 )
 
@@ -124,7 +125,9 @@ async def create_folder(path):
         safe_path = safe_user_content_path(path, must_exist=False)
         if safe_path is None or not safe_user_content_path(str(safe_path.parent)):
             return "Folder creation is restricted to approved user folders."
-        safe_path.mkdir(exist_ok=True)
+        if safe_user_content_path(str(safe_path.parent)) is None or safe_path.exists():
+            return "Folder already exists or its parent is outside approved folders."
+        safe_path.mkdir(exist_ok=False)
         return f"Folder created: {safe_path.name}"
     except Exception:
         logger.exception("Folder creation failed.")
@@ -137,7 +140,16 @@ async def rename_item(old_path, new_path):
         destination = safe_user_content_path(new_path, must_exist=False)
         if source is None or destination is None or not safe_user_content_path(str(destination.parent)):
             return "Rename is restricted to items inside approved user folders."
-        if destination.exists():
+        if source == destination or safe_user_content_path(str(source.parent)) is None:
+            return "Rename source and destination must be distinct paths inside approved folders."
+        if destination.exists() or destination.is_symlink():
+            return "An item with that name already exists."
+        if not confirm_destructive_action("rename this item", f"{source} -> {destination}"):
+            return "Rename cancelled; local confirmation was not approved."
+        # Revalidate after the dialog, immediately before the filesystem mutation.
+        if safe_user_content_path(str(source)) is None or safe_user_content_path(str(destination.parent)) is None:
+            return "Rename is restricted to items inside approved user folders."
+        if destination.exists() or destination.is_symlink():
             return "An item with that name already exists."
         source.rename(destination)
         return f"Renamed item to {destination.name}"
@@ -149,6 +161,14 @@ async def rename_item(old_path, new_path):
 async def delete_item(path):
     try:
         target = safe_user_content_path(path)
+        if target is None:
+            return "Delete is restricted to items inside approved user folders."
+        if target.is_dir() and any(target.iterdir()):
+            return "Only empty folders can be deleted."
+        if not confirm_destructive_action("delete this item", str(target)):
+            return "Delete cancelled; local confirmation was not approved."
+        # Revalidate after the dialog, immediately before the filesystem mutation.
+        target = safe_user_content_path(str(target))
         if target is None:
             return "Delete is restricted to items inside approved user folders."
         if target.is_dir():
@@ -166,6 +186,8 @@ async def open(app_title: str) -> str:
     if not desktop_control_enabled():
         return desktop_control_block_message()
     app_title = app_title.lower().strip()
+    if not confirm_desktop_action("launch an application", f"Application: {app_title}"):
+        return "Desktop action cancelled; local confirmation was not approved."
     if app_title == "settings":
         if os.name != "nt":
             return "Windows Settings is available only on Windows."
@@ -196,11 +218,17 @@ async def close(window_title: str) -> str:
         return desktop_control_block_message()
     if not win32gui:
         return "Window closing is supported only on Windows."
+    requested_title = window_title.strip()
+    if not requested_title or len(requested_title) > 120:
+        return "Please provide an exact window title (maximum 120 characters)."
+    if not confirm_desktop_action("send a close request to a window", f"Exact window title: {requested_title}"):
+        return "Desktop action cancelled; local confirmation was not approved."
     closed = False
 
     def enum_handler(hwnd, _):
         nonlocal closed
-        if win32gui.IsWindowVisible(hwnd) and window_title.lower() in win32gui.GetWindowText(hwnd).lower():
+        actual_title = win32gui.GetWindowText(hwnd).strip()
+        if win32gui.IsWindowVisible(hwnd) and actual_title.casefold() == requested_title.casefold():
             win32gui.PostMessage(hwnd, win32con.WM_CLOSE, 0, 0)
             closed = True
 
@@ -217,6 +245,10 @@ async def folder_file(command: str) -> str:
         return "No standard user folders (Desktop, Documents, Downloads, Pictures, Music, Videos) were found."
     index = await index_items(folders_to_index)
     command_lower = command.lower()
+    # Rename/delete have a second, target-specific confirmation after resolution.
+    if "rename" not in command_lower and "delete" not in command_lower:
+        if not confirm_desktop_action("perform a filesystem request", command[:2000]):
+            return "Desktop action cancelled; local confirmation was not approved."
 
     if "create folder" in command_lower:
         folder_name = command_lower.replace("create folder", "", 1).strip()
