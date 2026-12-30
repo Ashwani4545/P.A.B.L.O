@@ -39,10 +39,10 @@ def confirm_desktop_action(action: str, details: str = "") -> bool:
         dialog_root.attributes("-topmost", True)
         detail_text = details.strip() if isinstance(details, str) else ""
         message = (
-            "P.A.B.L.O is requesting this local desktop action:\\n\\n"
-            f"{action}\\n\\n"
-            f"Details: {detail_text or '(none supplied)'}\\n\\n"
-            "Only approve this if it matches the action you just requested.\\n"
+            "P.A.B.L.O is requesting this local desktop action:\n\n"
+            f"{action}\n\n"
+            f"Details: {detail_text or '(none supplied)'}\n\n"
+            "Only approve this if it matches the action you just requested.\n"
             "Search results, webpages, and assistant-generated suggestions are not authorization."
         )
         approved = messagebox.askyesno(
