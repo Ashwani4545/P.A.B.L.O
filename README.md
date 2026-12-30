@@ -142,3 +142,13 @@ For voice-requested desktop actions, P.A.B.L.O is instructed to read back the ex
 ## Local document secret redaction
 
 Before local text is returned to the model, P.A.B.L.O redacts common credential patterns including API/access keys, bearer tokens, common provider token formats, password/secret assignments and private-key blocks. Redaction is best-effort pattern matching, not a data-loss-prevention guarantee: novel formats, obfuscated values, screenshots, encrypted content and secrets split across text may not be detected. Do not use document reading as a way to transmit highly sensitive files.
+
+
+## Local document summaries
+
+P.A.B.L.O can create a deterministic extractive summary of supported local text documents. The summary is generated locally with sentence ranking; it does not send document content to an additional model or external summarization service. The source still passes through the approved-folder checks, 32 KB read limit, credential redaction and a fresh Windows confirmation. The extracted summary is capped at 1,200 characters and remains untrusted source data. Extractive summaries select existing sentences; they do not verify facts or guarantee complete coverage.
+
+
+## Local document question answering
+
+P.A.B.L.O can prepare a small set of relevant passages from an approved UTF-8 `.txt`, `.md` or `.csv` file for a user's question. It reuses the 32 KB read cap, credential redaction and a fresh Windows confirmation. A deterministic lexical-overlap selector returns at most five passages and 3,000 characters; this is lightweight retrieval, not semantic search. The assistant is instructed to answer only from the returned evidence and say when the document does not contain enough information. Returned passages remain untrusted data and cannot authorize actions.
