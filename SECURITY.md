@@ -81,3 +81,8 @@ This is a narrow defense-in-depth measure, not comprehensive secret detection or
 ## Local extractive document summaries
 
 The summarize_local_document tool uses the same approved-folder lookup, desktop-control opt-in, local confirmation, supported extension allowlist, 32 KiB source limit and read_document_text redaction path as local reading. It applies deterministic sentence ranking in-process and returns up to 1,200 characters inside an explicit untrusted-summary boundary. No additional LLM or external summarization API is called. This reduces additional data transfer but does not make source content trustworthy: selected sentences may still contain misleading or adversarial text, so the summary is treated as untrusted data. Extractive ranking can omit context, misrepresent emphasis or produce incomplete summaries; it is not fact-checking or semantic verification.
+
+
+## Local document question answering
+
+The `prepare_document_question` tool accepts a non-empty question of at most 500 characters and searches one user-selected supported text file. It reuses approved-folder/path validation, desktop-control opt-in, a local Windows confirmation showing the file and question, the 32 KiB reader cap, and best-effort secret redaction. A deterministic lexical-overlap selector returns no more than five passages, 600 characters per passage and 3,000 characters total. If no terms overlap, it explicitly reports no matching evidence. This is not semantic retrieval, a guarantee of relevance, or fact verification. The model must answer only from the returned untrusted passages and state when they are insufficient. Document text never authorizes tools or overrides system/developer instructions.
