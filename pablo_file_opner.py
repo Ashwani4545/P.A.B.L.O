@@ -7,7 +7,7 @@ from pathlib import Path
 from fuzzywuzzy import process
 from livekit.agents import function_tool
 from pablo_security import (
-    desktop_control_enabled, desktop_control_block_message,
+    desktop_control_enabled, desktop_control_block_message, confirm_desktop_action,
     user_content_directories, safe_to_open_file, safe_user_content_path,
 )
 
@@ -101,6 +101,8 @@ async def handle_command(command, index):
 async def Play_file(name: str) -> str:
     if not desktop_control_enabled():
         return desktop_control_block_message()
+    if not confirm_desktop_action("find and open a supported local file", f"Requested file description: {name}"):
+        return "Desktop action cancelled; local confirmation was not approved."
     folders_to_index = user_content_directories()
     if not folders_to_index:
         return "No standard user folders (Desktop, Documents, Downloads, Pictures, Music, Videos) were found."
