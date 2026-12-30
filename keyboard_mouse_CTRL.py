@@ -9,7 +9,7 @@ from pynput.keyboard import Key, Controller as KeyboardController
 from pynput.mouse import Button, Controller as MouseController
 from livekit.agents import function_tool
 
-from pablo_security import desktop_control_enabled, desktop_control_block_message
+from pablo_security import desktop_control_enabled, desktop_control_block_message, confirm_desktop_action
 
 
 class SafeController:
@@ -248,39 +248,73 @@ async def with_temporary_activation(fn, *args, **kwargs):
 
 @function_tool
 async def move_cursor_tool(direction: str, distance: int = 100):
+    if not desktop_control_enabled():
+        return desktop_control_block_message()
+    if not confirm_desktop_action("move the mouse cursor", f"Direction: {direction}; distance: {distance}px"):
+        return "Desktop action cancelled; local confirmation was not approved."
     return await with_temporary_activation(controller.move_cursor, direction, distance)
 
 
 @function_tool
 async def mouse_click_tool(button: str = "left"):
+    if not desktop_control_enabled():
+        return desktop_control_block_message()
+    if not confirm_desktop_action("click the mouse", f"Button: {button}"):
+        return "Desktop action cancelled; local confirmation was not approved."
     return await with_temporary_activation(controller.mouse_click, button)
 
 
 @function_tool
 async def scroll_cursor_tool(direction: str, amount: int = 10):
+    if not desktop_control_enabled():
+        return desktop_control_block_message()
+    if not confirm_desktop_action("scroll the active page or window", f"Direction: {direction}; amount: {amount}"):
+        return "Desktop action cancelled; local confirmation was not approved."
     return await with_temporary_activation(controller.scroll_cursor, direction, amount)
 
 
 @function_tool
 async def type_text_tool(text: str):
+    if not desktop_control_enabled():
+        return desktop_control_block_message()
+    if not isinstance(text, str) or len(text) > 2000:
+        return "Text must be a string of at most 2000 characters."
+    if not confirm_desktop_action("type text into the currently focused application", text):
+        return "Desktop action cancelled; local confirmation was not approved."
     return await with_temporary_activation(controller.type_text, text)
 
 
 @function_tool
 async def press_key_tool(key: str):
+    if not desktop_control_enabled():
+        return desktop_control_block_message()
+    if not confirm_desktop_action("press a keyboard key", f"Key: {key}"):
+        return "Desktop action cancelled; local confirmation was not approved."
     return await with_temporary_activation(controller.press_key, key)
 
 
 @function_tool
 async def press_hotkey_tool(keys: List[str]):
+    if not desktop_control_enabled():
+        return desktop_control_block_message()
+    if not confirm_desktop_action("press a keyboard shortcut", f"Keys: {keys}"):
+        return "Desktop action cancelled; local confirmation was not approved."
     return await with_temporary_activation(controller.press_hotkey, keys)
 
 
 @function_tool
 async def control_volume_tool(action: str):
+    if not desktop_control_enabled():
+        return desktop_control_block_message()
+    if not confirm_desktop_action("change system volume", f"Action: {action}"):
+        return "Desktop action cancelled; local confirmation was not approved."
     return await with_temporary_activation(controller.control_volume, action)
 
 
 @function_tool
 async def swipe_gesture_tool(direction: str):
+    if not desktop_control_enabled():
+        return desktop_control_block_message()
+    if not confirm_desktop_action("perform a swipe gesture", f"Direction: {direction}"):
+        return "Desktop action cancelled; local confirmation was not approved."
     return await with_temporary_activation(controller.swipe_gesture, direction)
