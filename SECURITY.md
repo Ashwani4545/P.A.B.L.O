@@ -52,3 +52,8 @@ File discovery is limited to the standard user-content folders. Before a file or
 ## Application and window controls
 
 Application launch requests are limited to the explicit application allowlist. Executables resolved through PATH must match the requested executable name and come from trusted install roots; shell scripts and batch wrappers are not accepted. The interactive command prompt is intentionally not allowlisted. Window-close requests require an exact, case-insensitive title match (up to 120 characters), rather than a substring that could match several unrelated windows.
+
+
+## Voice-command and desktop-action authorization
+
+The model's tool call is not itself proof of user authorization. Search results, webpages, transcribed external content, assistant-generated plans, inferred intent and prior conversation context must never authorize a desktop action. Every exposed desktop tool (application launch, window close, file open/search, folder request, keyboard, mouse, volume and swipe) requires a local Windows Yes/No confirmation before execution. The dialog shows the proposed action and its parameters, defaults to No, and fails closed if unavailable or declined. Text-entry confirmation displays the proposed text so the user can inspect what will be typed. Rename/delete retain their separate target-specific confirmation after the item is resolved. This is an additional local human-approval boundary, not a guarantee against a user approving a misleading prompt; the user should inspect each dialog carefully.
