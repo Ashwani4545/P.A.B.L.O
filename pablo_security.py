@@ -49,7 +49,9 @@ def safe_user_content_path(path: str, roots=None, *, must_exist: bool = True):
         approved_roots = user_content_directories() if roots is None else roots
         for root in approved_roots:
             root_path = Path(os.path.abspath(Path(root).expanduser()))
-            if not root_path.is_dir() or root_path.is_symlink():
+            if not root_path.is_dir() or root_path.is_symlink() or (
+                callable(getattr(root_path, "is_junction", None)) and root_path.is_junction()
+            ):
                 continue
             # Reject links/junctions in every existing component, not only the
             # final path. This prevents an in-root directory link from being
