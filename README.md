@@ -137,3 +137,8 @@ The current Gemini Realtime path is speech-to-speech: it does not provide this a
 ## Desktop-action authorization
 
 For voice-requested desktop actions, P.A.B.L.O is instructed to read back the exact action and key parameters and wait for a separate affirmative response before calling a desktop tool. Ambiguous, overlapping, quoted or background speech is not authorization. This conversational safeguard does not replace the local Windows approval dialog. P.A.B.L.O asks for local Windows approval before every desktop-control action. Review the action and parameters in the dialog before choosing Yes. Search results, webpages, model-generated suggestions and inferred intent cannot authorize desktop actions. If the confirmation dialog is unavailable or declined, the action is cancelled. Prompts are not queued, are limited to four attempts per minute and 1.5 seconds apart, and each approval applies only to that one request. Text-entry dialogs show the proposed text before it is typed.
+
+
+## Local document secret redaction
+
+Before local text is returned to the model, P.A.B.L.O redacts common credential patterns including API/access keys, bearer tokens, common provider token formats, password/secret assignments and private-key blocks. Redaction is best-effort pattern matching, not a data-loss-prevention guarantee: novel formats, obfuscated values, screenshots, encrypted content and secrets split across text may not be detected. Do not use document reading as a way to transmit highly sensitive files.
