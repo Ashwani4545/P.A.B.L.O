@@ -21,6 +21,13 @@ class SafeController:
         self.keyboard = KeyboardController()
         self.mouse = MouseController()
         self.valid_keys = set("abcdefghijklmnopqrstuvwxyz1234567890")
+        # Explicitly allow common, non-destructive shortcuts only.
+        self.allowed_hotkeys = {
+            ("ctrl", "a"), ("ctrl", "c"), ("ctrl", "v"), ("ctrl", "x"),
+            ("ctrl", "s"), ("ctrl", "z"), ("ctrl", "y"),
+            ("ctrl", "shift", "s"), ("alt", "tab"),
+            ("win", "d"), ("win", "e"),
+        }
         self.special_keys = {
             "enter": Key.enter, "space": Key.space, "tab": Key.tab,
             "shift": Key.shift, "ctrl": Key.ctrl, "alt": Key.alt,
@@ -87,24 +94,23 @@ class SafeController:
     async def move_cursor(self, direction: str, distance: int = 100):
         if not self.is_active():
             return "Desktop controller is inactive."
-        if direction not in {"left", "right", "up", "down"}:
+        if not isinstance(direction, str) or direction not in {"left", "right", "up", "down"}:
             return "Invalid cursor direction."
-        distance = max(1, min(int(distance), 500))
+        if isinstance(distance, bool) or not isinstance(distance, int) or not 1 <= distance <= 500:
+            return "Cursor distance must be an integer from 1 to 500."
         x, y = self.mouse.position
-        if direction == "left":
-            self.mouse.position = (x - distance, y)
-        elif direction == "right":
-            self.mouse.position = (x + distance, y)
-        elif direction == "up":
-            self.mouse.position = (x, y - distance)
-        else:
-            self.mouse.position = (x, y + distance)
+        width, height = pyautogui.size()
+        x = max(0, min(width - 1, x + (distance if direction == "right" else -distance if direction == "left" else 0)))
+        y = max(0, min(height - 1, y + (distance if direction == "down" else -distance if direction == "up" else 0)))
+        self.mouse.position = (x, y)
         self.log(f"Mouse moved {direction} by {distance}px.")
         return f"Moved mouse {direction}."
 
     async def mouse_click(self, button: str = "left"):
         if not self.is_active():
             return "Desktop controller is inactive."
+        if not isinstance(button, str):
+            return "Invalid mouse button."
         buttons = {"left": Button.left, "right": Button.right}
         if button == "double":
             self.mouse.click(Button.left, 2)
@@ -118,9 +124,10 @@ class SafeController:
     async def scroll_cursor(self, direction: str, amount: int = 10):
         if not self.is_active():
             return "Desktop controller is inactive."
-        if direction not in {"up", "down"}:
+        if not isinstance(direction, str) or direction not in {"up", "down"}:
             return "Invalid scroll direction."
-        amount = max(1, min(int(amount), 20))
+        if isinstance(amount, bool) or not isinstance(amount, int) or not 1 <= amount <= 20:
+            return "Scroll amount must be an integer from 1 to 20."
         self.mouse.scroll(0, amount if direction == "up" else -amount)
         self.log(f"Mouse scrolled {direction}.")
         return f"Scrolled {direction}."
@@ -128,6 +135,8 @@ class SafeController:
     async def type_text(self, text: str):
         if not self.is_active():
             return "Desktop controller is inactive."
+        if not isinstance(text, str):
+            return "Text must be a string."
         if len(text) > 2000:
             return "Text is too long; maximum is 2000 characters."
         typed = 0
@@ -148,6 +157,8 @@ class SafeController:
     async def press_key(self, key: str):
         if not self.is_active():
             return "Desktop controller is inactive."
+        if not isinstance(key, str) or len(key) > 20:
+            return "Key must be a short string."
         if key.lower() not in self.special_keys and key.lower() not in self.valid_keys:
             return f"Invalid key: {key}"
         resolved = self.resolve_key(key)
@@ -161,12 +172,18 @@ class SafeController:
     async def press_hotkey(self, keys: List[str]):
         if not self.is_active():
             return "Desktop controller is inactive."
-        if not keys or len(keys) > 5:
-            return "Hotkey must contain between 1 and 5 keys."
-        for key in keys:
-            if key.lower() not in self.special_keys and key.lower() not in self.valid_keys:
-                return f"Invalid key in hotkey: {key}"
-        resolved = [self.resolve_key(key) for key in keys]
+        if not isinstance(keys, (list, tuple)) or not 1 <= len(keys) <= 3:
+            return "Hotkey must contain between 1 and 3 keys."
+        if any(not isinstance(key, str) or len(key) > 20 for key in keys):
+            return "Hotkey keys must be short strings."
+        normalized = tuple(key.lower() for key in keys)
+        if len(set(normalized)) != len(normalized):
+            return "Duplicate keys are not allowed in a hotkey."
+        if any(key not in self.special_keys and key not in self.valid_keys for key in normalized):
+            return "Hotkey contains an unsupported key."
+        if normalized not in self.allowed_hotkeys:
+            return "This hotkey is not allowlisted for safety."
+        resolved = [self.resolve_key(key) for key in normalized]
         pressed = []
         try:
             for key in resolved:
@@ -178,14 +195,14 @@ class SafeController:
                     self.keyboard.release(key)
                 except Exception:
                     pass
-        self.log(f"Hotkey pressed: {' + '.join(keys)}.")
-        return f"Hotkey {' + '.join(keys)} pressed."
+        self.log(f"Hotkey pressed: {' + '.join(normalized)}.")
+        return f"Hotkey {' + '.join(normalized)} pressed."
 
     async def control_volume(self, action: str):
         if not self.is_active():
             return "Desktop controller is inactive."
         volume_keys = {"up": "volumeup", "down": "volumedown", "mute": "volumemute"}
-        if action not in volume_keys:
+        if not isinstance(action, str) or action not in volume_keys:
             return "Invalid volume action."
         pyautogui.press(volume_keys[action])
         self.log(f"Volume action: {action}.")
@@ -194,7 +211,7 @@ class SafeController:
     async def swipe_gesture(self, direction: str):
         if not self.is_active():
             return "Desktop controller is inactive."
-        if direction not in {"up", "down", "left", "right"}:
+        if not isinstance(direction, str) or direction not in {"up", "down", "left", "right"}:
             return "Invalid swipe direction."
         width, height = pyautogui.size()
         x, y = width // 2, height // 2
