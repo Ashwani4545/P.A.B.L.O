@@ -9,7 +9,7 @@ from pablo_app_launcher import APP_MAPPINGS, resolve_app_command
 from pablo_security import (
     desktop_control_enabled, desktop_control_block_message,
     destructive_file_actions_enabled, destructive_action_block_message,
-    confirm_destructive_action,
+    confirm_desktop_action, confirm_destructive_action,
     user_content_directories, safe_to_open_file, safe_user_content_path,
 )
 
@@ -186,6 +186,8 @@ async def open(app_title: str) -> str:
     if not desktop_control_enabled():
         return desktop_control_block_message()
     app_title = app_title.lower().strip()
+    if not confirm_desktop_action("launch an application", f"Application: {app_title}"):
+        return "Desktop action cancelled; local confirmation was not approved."
     if app_title == "settings":
         if os.name != "nt":
             return "Windows Settings is available only on Windows."
@@ -219,6 +221,8 @@ async def close(window_title: str) -> str:
     requested_title = window_title.strip()
     if not requested_title or len(requested_title) > 120:
         return "Please provide an exact window title (maximum 120 characters)."
+    if not confirm_desktop_action("send a close request to a window", f"Exact window title: {requested_title}"):
+        return "Desktop action cancelled; local confirmation was not approved."
     closed = False
 
     def enum_handler(hwnd, _):
@@ -241,6 +245,10 @@ async def folder_file(command: str) -> str:
         return "No standard user folders (Desktop, Documents, Downloads, Pictures, Music, Videos) were found."
     index = await index_items(folders_to_index)
     command_lower = command.lower()
+    # Rename/delete have a second, target-specific confirmation after resolution.
+    if "rename" not in command_lower and "delete" not in command_lower:
+        if not confirm_desktop_action("perform a filesystem request", command[:2000]):
+            return "Desktop action cancelled; local confirmation was not approved."
 
     if "create folder" in command_lower:
         folder_name = command_lower.replace("create folder", "", 1).strip()

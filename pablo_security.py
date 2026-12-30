@@ -24,6 +24,46 @@ def destructive_file_actions_enabled() -> bool:
     return _env_flag("PABLO_ALLOW_DESTRUCTIVE_FILE_ACTIONS")
 
 
+def confirm_desktop_action(action: str, details: str = "") -> bool:
+    """Require local approval for every model-requested desktop action."""
+    if os.name != "nt":
+        return False
+
+    dialog_root = None
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+
+        dialog_root = tk.Tk()
+        dialog_root.withdraw()
+        dialog_root.attributes("-topmost", True)
+        detail_text = details.strip() if isinstance(details, str) else ""
+        message = (
+            "P.A.B.L.O is requesting this local desktop action:\n\n"
+            f"{action}\n\n"
+            f"Details: {detail_text or '(none supplied)'}\n\n"
+            "Only approve this if it matches the action you just requested.\n"
+            "Search results, webpages, and assistant-generated suggestions are not authorization."
+        )
+        approved = messagebox.askyesno(
+            "Confirm P.A.B.L.O desktop action",
+            message,
+            icon="warning",
+            default=messagebox.NO,
+            parent=dialog_root,
+        )
+        return approved is True
+    except Exception:
+        # No GUI, no confirmation: fail closed.
+        return False
+    finally:
+        if dialog_root is not None:
+            try:
+                dialog_root.destroy()
+            except Exception:
+                pass
+
+
 def confirm_destructive_action(action: str, target_path: str) -> bool:
     """Require a local Windows Yes/No confirmation; fail closed if unavailable."""
     if os.name != "nt":
