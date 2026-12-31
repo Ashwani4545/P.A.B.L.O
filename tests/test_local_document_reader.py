@@ -168,7 +168,7 @@ class LocalDocumentReaderTests(unittest.TestCase):
         source = " ".join(["PostgreSQL stores records reliably."] * 100)
         result = file_reader.retrieve_document_evidence(source, "How does PostgreSQL store records?")
         self.assertLessEqual(len(result), file_reader.MAX_QA_EVIDENCE_CHARS)
-        self.assertLessEqual(result.count("\\n\\n") + 1, file_reader.MAX_QA_PASSAGES)
+                self.assertLessEqual(result.count("\\n\\n") + 1, file_reader.MAX_QA_PASSAGES)
 
     def test_question_evidence_uses_secret_redacted_reader_payload(self):
         self.path.write_text(
