@@ -182,5 +182,42 @@ class LocalDocumentReaderTests(unittest.TestCase):
         self.assertIn("[REDACTED SECRET]", evidence)
 
 
+    def test_evidence_passages_include_stable_ids_and_paragraph_numbers(self):
+        source = (
+            "The garden has roses.\n\n"
+            "PostgreSQL stores customer records.\n\n"
+            "PostgreSQL backups run nightly."
+        )
+        passages = file_reader.retrieve_document_evidence_with_sources(
+            source, "How does PostgreSQL store customer records?"
+        )
+        self.assertTrue(passages)
+        self.assertEqual(passages[0]["evidence_id"], "E1")
+        self.assertEqual(passages[0]["paragraph"], 2)
+        self.assertIn("PostgreSQL", passages[0]["text"])
+
+    def test_formatted_evidence_contains_filename_and_exact_reference(self):
+        source = "Introductory note.\n\nPostgreSQL stores customer records."
+        result = file_reader.format_document_evidence(
+            source, "Where are customer records stored?", "notes.txt"
+        )
+        self.assertIn("[E1 | Source: notes.txt | Paragraph: 2]", result)
+        self.assertIn("PostgreSQL stores customer records.", result)
+
+    def test_evidence_ids_are_unique_and_references_keep_source_order(self):
+        source = (
+            "PostgreSQL stores records.\n\n"
+            "PostgreSQL backups run nightly.\n\n"
+            "PostgreSQL replication improves availability."
+        )
+        passages = file_reader.retrieve_document_evidence_with_sources(
+            source, "Explain PostgreSQL records backups and replication."
+        )
+        ids = [item["evidence_id"] for item in passages]
+        paragraph_numbers = [item["paragraph"] for item in passages]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(paragraph_numbers, sorted(paragraph_numbers))
+
+
 if __name__ == "__main__":
     unittest.main()
