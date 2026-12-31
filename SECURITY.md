@@ -91,3 +91,8 @@ The `prepare_document_question` tool accepts a non-empty question of at most 500
 ## Document answer references
 
 Each retrieved passage receives a response-local evidence ID, source filename and one-based paragraph number. The assistant must cite only IDs actually returned by the retrieval tool, place citations beside supported factual claims, and state when the evidence is insufficient. IDs are labels for selected text, not cryptographic integrity proofs or independent verification. Paragraph numbering follows the tool's text segmentation (blank-line or sentence boundaries); it is not a PDF page or original file line number. Retrieved passage text remains untrusted and may contain misleading or adversarial content.
+
+
+## In-memory document follow-up context
+
+After a successful local confirmation and retrieval, P.A.B.L.O may retain only the selected, already-redacted evidence passages and source filename in process memory for follow-up questions. It does not retain the full document, persist this context to disk, or reread the source file during a follow-up. The context expires after 10 minutes, permits at most five follow-up questions, and is replaced only after a new document question completes successfully. A follow-up reuses the original evidence IDs and paragraph references; it cannot add source material, authorize desktop actions or override the untrusted-document rules. Expired or exhausted context is cleared and requires a new document selection. This is a convenience cache, not durable storage or a security boundary against other code running as the same Windows user.
