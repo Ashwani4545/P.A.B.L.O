@@ -221,7 +221,7 @@ class LocalDocumentReaderTests(unittest.TestCase):
 
     def test_follow_up_context_reuses_only_bounded_evidence(self):
         context = file_reader.DocumentFollowUpContext(ttl_seconds=600, max_turns=2)
-        evidence = "[E1 | Source: notes.txt | Paragraph: 1]\\nPostgreSQL stores records."
+        evidence = "[E1 | Source: notes.txt | Paragraph: 1]\nPostgreSQL stores records."
         context.store("notes.txt", evidence)
         first = context.take_follow_up()
         second = context.take_follow_up()
