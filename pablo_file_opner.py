@@ -268,7 +268,7 @@ def retrieve_document_evidence_with_sources(
     if not terms:
         return []
 
-    paragraphs = [part.strip() for part in re.split(r"\n\s*\n|(?<=[.!?])\s+", content) if part.strip()]
+    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", content) if part.strip()]
     ranked = []
     for index, paragraph in enumerate(paragraphs, start=1):
         words = {
