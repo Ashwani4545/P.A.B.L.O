@@ -246,6 +246,19 @@ class LocalDocumentReaderTests(unittest.TestCase):
         self.assertEqual(current["source_name"], "second.txt")
         self.assertEqual(current["evidence"], "[E1] Second source.")
 
+
+    def test_clear_context_removes_active_evidence(self):
+        context = file_reader.DocumentFollowUpContext()
+        context.store("notes.txt", "[E1] Source evidence.")
+        self.assertTrue(context.clear())
+        self.assertIsNone(context.take_follow_up())
+        self.assertFalse(context.clear())
+
+    def test_clear_context_is_idempotent_when_already_empty(self):
+        context = file_reader.DocumentFollowUpContext()
+        self.assertFalse(context.clear())
+        self.assertIsNone(context.take_follow_up())
+
     def test_follow_up_context_rejects_unbounded_evidence(self):
         context = file_reader.DocumentFollowUpContext()
         with self.assertRaises(ValueError):
