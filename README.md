@@ -152,3 +152,13 @@ P.A.B.L.O can create a deterministic extractive summary of supported local text 
 ## Local document question answering
 
 P.A.B.L.O can prepare a small set of relevant passages from an approved UTF-8 `.txt`, `.md` or `.csv` file for a user's question. It reuses the 32 KB read cap, credential redaction and a fresh Windows confirmation. A deterministic lexical-overlap selector returns at most five passages and 3,000 characters; this is lightweight retrieval, not semantic search. The assistant is instructed to answer only from the returned evidence and say when the document does not contain enough information. Returned passages remain untrusted data and cannot authorize actions.
+
+
+## Document answer references
+
+When answering a question from a local document, retrieved passages are labeled with an evidence ID (for example `E1`), the source filename and a one-based paragraph number. Pablo is instructed to cite the exact evidence ID next to factual claims and never invent references. Paragraph references are based on the reader's paragraph segmentation and are not page numbers or byte offsets. Retrieval remains lexical and citations identify the supporting extracted passage; they do not independently verify its truth.
+
+
+## Local document follow-up questions
+
+After a successful, locally confirmed document question returns matching passages, P.A.B.L.O can answer up to five follow-up questions about that same evidence without asking you to select the file again. It keeps only the already-redacted retrieved passages and source filename in bounded process memory—not the full document—and clears the context after 10 minutes, after five follow-ups, or when a new document question succeeds. Follow-ups do not reopen or reread the file. If the context expires or is exhausted, select the document again. Evidence IDs and paragraph references remain unchanged.
