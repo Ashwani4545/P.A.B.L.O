@@ -162,3 +162,8 @@ When answering a question from a local document, retrieved passages are labeled 
 ## Local document follow-up questions
 
 After a successful, locally confirmed document question returns matching passages, P.A.B.L.O can answer up to five follow-up questions about that same evidence without asking you to select the file again. It keeps only the already-redacted retrieved passages and source filename in bounded process memory—not the full document—and clears the context after 10 minutes, after five follow-ups, or when a new document question succeeds. Follow-ups do not reopen or reread the file. If the context expires or is exhausted, select the document again. Evidence IDs and paragraph references remain unchanged.
+
+
+## Document conversation memory management
+
+P.A.B.L.O provides a `clear_document_follow_up_context` tool to immediately forget the active document evidence from process memory. Use it when you ask Pablo to forget the selected document or stop using its evidence. Starting any new document read, summary or question clears the previous question-answering context before the new operation begins—even if the new operation is later cancelled or fails. Unrelated conversation topics must not use document evidence. A cleared, expired or exhausted context cannot be restored; select the document again to ask further questions.
