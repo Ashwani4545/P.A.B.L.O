@@ -168,7 +168,7 @@ class LocalDocumentReaderTests(unittest.TestCase):
         source = " ".join(["PostgreSQL stores records reliably."] * 100)
         result = file_reader.retrieve_document_evidence(source, "How does PostgreSQL store records?")
         self.assertLessEqual(len(result), file_reader.MAX_QA_EVIDENCE_CHARS)
-                self.assertLessEqual(result.count("\\n\\n") + 1, file_reader.MAX_QA_PASSAGES)
+        self.assertLessEqual(result.count("\n\n") + 1, file_reader.MAX_QA_PASSAGES)
 
     def test_question_evidence_uses_secret_redacted_reader_payload(self):
         self.path.write_text(
@@ -217,6 +217,39 @@ class LocalDocumentReaderTests(unittest.TestCase):
         paragraph_numbers = [item["paragraph"] for item in passages]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(paragraph_numbers, sorted(paragraph_numbers))
+
+
+    def test_follow_up_context_reuses_only_bounded_evidence(self):
+        context = file_reader.DocumentFollowUpContext(ttl_seconds=600, max_turns=2)
+        evidence = "[E1 | Source: notes.txt | Paragraph: 1]\nPostgreSQL stores records."
+        context.store("notes.txt", evidence)
+        first = context.take_follow_up()
+        second = context.take_follow_up()
+        self.assertEqual(first["evidence"], evidence)
+        self.assertEqual(first["source_name"], "notes.txt")
+        self.assertEqual(first["turns_remaining"], 1)
+        self.assertEqual(second["turns_remaining"], 0)
+        self.assertIsNone(context.take_follow_up())
+
+    def test_follow_up_context_expires_and_clears(self):
+        context = file_reader.DocumentFollowUpContext(ttl_seconds=10, max_turns=5)
+        with patch.object(file_reader.time, "monotonic", return_value=100.0):
+            context.store("notes.txt", "[E1] Source evidence.")
+        with patch.object(file_reader.time, "monotonic", return_value=111.0):
+            self.assertIsNone(context.take_follow_up())
+
+    def test_new_document_selection_replaces_previous_follow_up_context(self):
+        context = file_reader.DocumentFollowUpContext()
+        context.store("first.txt", "[E1] First source.")
+        context.store("second.txt", "[E1] Second source.")
+        current = context.take_follow_up()
+        self.assertEqual(current["source_name"], "second.txt")
+        self.assertEqual(current["evidence"], "[E1] Second source.")
+
+    def test_follow_up_context_rejects_unbounded_evidence(self):
+        context = file_reader.DocumentFollowUpContext()
+        with self.assertRaises(ValueError):
+            context.store("notes.txt", "x" * (file_reader.MAX_QA_EVIDENCE_CHARS + 1001))
 
 
 if __name__ == "__main__":
