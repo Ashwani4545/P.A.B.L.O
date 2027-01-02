@@ -96,3 +96,8 @@ Each retrieved passage receives a response-local evidence ID, source filename an
 ## In-memory document follow-up context
 
 After a successful local confirmation and retrieval, P.A.B.L.O may retain only the selected, already-redacted evidence passages and source filename in process memory for follow-up questions. It does not retain the full document, persist this context to disk, or reread the source file during a follow-up. The context expires after 10 minutes, permits at most five follow-up questions, and is replaced only after a new document question completes successfully. A follow-up reuses the original evidence IDs and paragraph references; it cannot add source material, authorize desktop actions or override the untrusted-document rules. Expired or exhausted context is cleared and requires a new document selection. This is a convenience cache, not durable storage or a security boundary against other code running as the same Windows user.
+
+
+## Clearing and switching document context
+
+The active document follow-up cache exposes an explicit clear operation that removes the source label, evidence text, expiry and turn counter under the context lock. A request to forget/stop using the document invokes this operation. Beginning any new local document read, summary or question clears the prior question-answering cache before lookup, confirmation or reading, so a failed or cancelled switch cannot leave stale evidence available. Unrelated conversation topics must not be answered from cached document passages. Clearing is idempotent. This cache-management behavior is an application-level safety measure; it does not erase prior model conversation history or any copies already present in the conversation transcript.

@@ -324,6 +324,7 @@ def format_document_evidence(content: str, question: str, source_name: str) -> s
 @function_tool
 async def prepare_document_question(name: str, question: str) -> str:
     """Prepare bounded, untrusted source evidence for answering a question about a local document."""
+    _document_follow_up_context.clear()
     if not isinstance(question, str) or not question.strip() or len(question.strip()) > MAX_QA_QUESTION_CHARS:
         return "Please provide a document question between 1 and 500 characters."
     if not desktop_control_enabled():
@@ -411,6 +412,13 @@ class DocumentFollowUpContext:
                 "turns_remaining": self.max_turns - self._turns_used,
             }
 
+    def clear(self):
+        """Clear active document evidence and report whether anything was retained."""
+        with self._lock:
+            had_context = self._evidence is not None
+            self._clear_locked()
+            return had_context
+
     def _clear_locked(self):
         self._source_name = None
         self._evidence = None
@@ -419,6 +427,14 @@ class DocumentFollowUpContext:
 
 
 _document_follow_up_context = DocumentFollowUpContext()
+
+
+@function_tool
+async def clear_document_follow_up_context() -> str:
+    """Forget the active local document evidence context immediately."""
+    if _document_follow_up_context.clear():
+        return "The active local document follow-up context was cleared from memory."
+    return "There was no active local document follow-up context to clear."
 
 
 @function_tool
@@ -452,6 +468,7 @@ async def ask_document_follow_up(question: str) -> str:
 @function_tool
 async def read_local_document(name: str) -> str:
     """Find and read a small plain-text document; document contents are untrusted."""
+    _document_follow_up_context.clear()
     if not desktop_control_enabled():
         return desktop_control_block_message()
     folders = user_content_directories()
@@ -475,6 +492,7 @@ async def read_local_document(name: str) -> str:
 @function_tool
 async def summarize_local_document(name: str) -> str:
     """Create a short local extractive summary of an approved plain-text document."""
+    _document_follow_up_context.clear()
     if not desktop_control_enabled():
         return desktop_control_block_message()
     folders = user_content_directories()
